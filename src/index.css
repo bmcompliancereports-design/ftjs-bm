@@ -1,0 +1,381 @@
+@import "tailwindcss";
+
+:root {
+  /* Richer Blush Pink Workspace Palette */
+  --bg-canvas: #fce7ef;
+  --bg-surface: #ffffff;
+  --bg-surface-soft: #fff7fa;
+  --bg-topbar: #fad6e4;
+  --border-topbar: #f0b5cb;
+  --border-rose: #f0b8cd;
+  --bg-header-petal: #fbdce8;
+  --ink-header-petal: #6b1235;
+  --shadow-rose: 0 6px 20px rgba(158, 31, 79, 0.09);
+
+  /* Typography Ink Hierarchy */
+  --ink-major: #5e1230;
+  --ink-heading: #2d1a22;
+  --ink-subtitle: #7a4258;
+  --ink-body: #4a2b38;
+  --ink-muted: #7a4258;
+
+  /* Pink Brand & Active Scale */
+  --pink-50: #fff7fa;
+  --pink-100: #f9d5e3;
+  --pink-200: #f9d3e2;
+  --pink-300: #f19ab8;
+  --pink-400: #e0638e;
+  --pink-500: #c23568;
+  --pink-600: #a32453;
+  --pink-700: #851b42;
+  --pink-800: #5e1230;
+
+  /* Harmonized Charts & Semantic Colors */
+  --chart-berry: #c23568;
+  --chart-rose: #e0638e;
+  --chart-peony: #f19ab8;
+  --chart-plum: #6e2448;
+  --gold-text: #c5964e;
+  --gold-bg: #fdf6e9;
+  --sage-text: #2e7d62;
+  --sage-bg: #ebf7f2;
+  --amber-text: #b8681f;
+  --amber-bg: #fef5ea;
+  --crimson-text: #b91c3c;
+  --crimson-bg: #fdecef;
+}
+
+@theme {
+  --font-display: "Montserrat", sans-serif;
+  --font-sans: "Montserrat", sans-serif;
+  --font-subtitle: Georgia, serif;
+  --font-serif: "Times New Roman", Times, serif;
+  --font-mono: "Montserrat", ui-sans-serif, sans-serif;
+
+  --color-pink-50: #fff7fa;
+  --color-pink-100: #f9d5e3;
+  --color-pink-200: #f4bbd1;
+  --color-pink-300: #f19ab8;
+  --color-pink-400: #e0638e;
+  --color-pink-500: #c23568;
+  --color-pink-600: #a32453;
+  --color-pink-700: #851b42;
+  --color-pink-800: #5e1230;
+}
+
+@layer base {
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-weight: 400;
+    font-size: 15.5px;
+    line-height: 1.55;
+    color: var(--ink-body);
+    background-color: var(--bg-canvas);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--pink-400);
+    outline-offset: 2px;
+  }
+}
+
+/* Soft blush pink canvas gradient */
+.app-canvas-bg {
+  background-color: #fce7ef;
+  background-image: linear-gradient(160deg, #fdeef4 0%, #fce7ef 52%, #f9dce8 100%);
+  background-attachment: fixed;
+}
+
+/* LEVEL 1 — MAJOR TITLES: Montserrat Bold, ALL CAPS, tracking 0.04em, #5E1230 */
+.font-major-title {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5e1230;
+}
+
+/* LEVEL 2 — TITLES: Montserrat SemiBold, Title Case, #2D1A22 */
+.font-title {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: #2d1a22;
+}
+
+/* Montserrat SemiBold utility for buttons/labels containing acronyms (e.g. RA 11261, PDF) */
+.font-ui {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 600;
+}
+
+/* LEVEL 3 — SUBTITLES: Georgia Regular Italic, NEVER bold, #7A4258 */
+.font-subtitle {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400 !important;
+  letter-spacing: 0.01em;
+  color: #7a4258;
+}
+
+/* LEVEL 4 — REGULAR TEXTS: Times New Roman Regular */
+.font-body {
+  font-family: "Times New Roman", Times, serif;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.card-rose {
+  box-shadow: var(--shadow-rose);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-spinner::-webkit-outer-spin-button,
+.no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.no-spinner {
+  -moz-appearance: textfield;
+}
+
+/* Deep Berry Rose Sidebar Header & Crest (#9E1F4F -> #C23568) */
+.editorial-pink-crest {
+  background: linear-gradient(145deg, #9e1f4f 0%, #c23568 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.editorial-pink-crest::before {
+  content: "";
+  position: absolute;
+  inset: -40% -25% auto -25%;
+  height: 150%;
+  background: radial-gradient(ellipse at 28% 20%, rgba(251, 220, 232, 0.25), transparent 62%);
+  pointer-events: none;
+}
+
+.editorial-pink-crest::after {
+  content: "";
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  bottom: -48%;
+  height: 75%;
+  border-radius: 50%;
+  background: rgba(94, 18, 48, 0.24);
+  pointer-events: none;
+}
+
+/* Official Google Sign-In Material Button Styling */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  background-color: #ffffff;
+  background-image: none;
+  border: 1px solid #f0b8cd;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: #2d1a22;
+  cursor: pointer;
+  font-family: "Montserrat", sans-serif;
+  font-size: 13.5px;
+  height: 44px;
+  letter-spacing: 0.02em;
+  outline: none;
+  overflow: hidden;
+  padding: 0 20px;
+  position: relative;
+  text-align: center;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  box-shadow: 0 6px 20px rgba(158, 31, 79, 0.14);
+  border-color: #c23568;
+  background-color: #fff7fa;
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.gsi-material-button-content-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  min-width: 18px;
+}
+
+.gsi-material-button-contents {
+  font-weight: 600;
+  color: #2d1a22;
+}
+
+/* Official DILG/DICT Report Typography & Print Precision — STRICTLY ISOLATED */
+.official-report-sheet {
+  font-family: Arial, Helvetica, sans-serif !important;
+  color: #000000 !important;
+  background-color: #ffffff !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.official-consolidated-sheet {
+  font-family: "Arial Narrow", Arial, Helvetica, sans-serif !important;
+  color: #000000 !important;
+  background-color: #ffffff !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.official-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1.5px solid #000000;
+}
+
+.official-report-table th,
+.official-report-table td {
+  border: 1px solid #000000;
+  color: #000000;
+  vertical-align: middle;
+}
+
+.official-report-table thead {
+  display: table-header-group;
+}
+
+.official-report-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.avoid-orphan-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Interactive HTML5 Video Walkthrough Animations */
+@keyframes vgWave {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(18deg); }
+  40% { transform: rotate(-10deg); }
+  60% { transform: rotate(16deg); }
+  80% { transform: rotate(-6deg); }
+}
+
+@keyframes vgFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes vgPopIn {
+  0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.vg-wave {
+  display: inline-block;
+  transform-origin: 70% 70%;
+  animation: vgWave 1.8s ease-in-out infinite;
+}
+
+.vg-float {
+  animation: vgFloat 2.8s ease-in-out infinite;
+}
+
+.vg-pop-in {
+  animation: vgPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vg-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vg-scrubber::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+}
+
+.vg-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #c23568;
+  margin-top: -5px;
+  box-shadow: 0 2px 6px rgba(45, 26, 34, 0.35);
+}
+
+.vg-scrubber::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #c23568;
+  box-shadow: 0 2px 6px rgba(45, 26, 34, 0.35);
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .official-report-sheet,
+  .official-consolidated-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+}

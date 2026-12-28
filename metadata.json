@@ -1,0 +1,6 @@
+{
+  "name": "Barangay Batong Malake FTJS Compliance",
+  "description": "RA 11261 First Time Jobseekers Act automated Monthly & Consolidated DILG/DICT reporting platform for Barangay Batong Malake, Los Baños, Laguna.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
