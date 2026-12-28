@@ -224,19 +224,22 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* 1. COMPACT SUMMARY STRIP: Total Availees + Verified Progress Bar */}
-      <div className="card-rose rounded-xl border border-[#F0B8CD] bg-white px-5 py-4">
+      <div
+        className="panel reveal px-5 py-4.5"
+        style={{ '--i': 0 } as React.CSSProperties}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-12 min-w-[56px] items-center justify-center rounded-xl border border-[#F0B8CD] bg-[#FBDCE8] px-3 font-ui text-[24px] font-bold text-[#6B1235] tabular-nums">
-              {stats.total}
+            <div className="flex h-14 min-w-[66px] items-center justify-center rounded-xl border border-[#F0B8CD] bg-gradient-to-b from-[#FDEEF4] to-[#FBDCE8] px-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+              <span className="stat-figure text-[32px]">{stats.total}</span>
             </div>
             <div>
               <div className="font-title text-[15px] leading-snug text-[#2D1A22]">
                 Total Availees Recorded
               </div>
-              <p className="font-subtitle text-[13.5px]">
+              <p className="font-subtitle text-[14.5px]">
                 {monthTitleCase} {year} Filing Period
               </p>
             </div>
@@ -261,7 +264,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
             type="button"
             onClick={handleRunComplianceCheck}
             disabled={records.length === 0 || auditLoading}
-            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-[#F0B8CD] bg-[#F9D3E2] px-4 py-2 font-ui text-[13px] font-semibold text-[#7A173D] transition-all hover:bg-[#F4BBD1] disabled:opacity-45 sm:self-center whitespace-nowrap"
+            className="btn btn-secondary inline-flex items-center justify-center gap-1.5 self-start rounded-xl px-4 py-2 font-ui text-[13px] font-semibold disabled:opacity-45 sm:self-center whitespace-nowrap"
           >
             <ShieldCheck className="h-4 w-4 text-[#C23568]" />
             Verify Records
@@ -308,8 +311,11 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
       {/* 2. COMPACT 2-COLUMN VISUAL ANALYTICS CHARTS (Stacks cleanly on mobile) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Chart 1: Sex Distribution Donut Chart */}
-        <div className="card-rose overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
-          <div className="border-b border-[#F0B8CD] bg-[#FBDCE8] px-5 py-2.5">
+        <div
+          className="panel panel-hover reveal overflow-hidden"
+          style={{ '--i': 1 } as React.CSSProperties}
+        >
+          <div className="border-b border-[#F0B8CD]/75 bg-[#FBDCE8]/85 px-5 py-2.5">
             <h2 className="font-title text-[14.5px] !text-[#6B1235]">Sex Distribution</h2>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6 px-5 py-4 sm:justify-between">
@@ -354,10 +360,8 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                 )}
               </svg>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-ui text-[22px] font-bold leading-none text-[#5E1230] tabular-nums">
-                  {stats.total}
-                </span>
-                <span className="font-subtitle mt-0.5 text-[11.5px]">Total</span>
+                <span className="stat-figure text-[28px]">{stats.total}</span>
+                <span className="font-subtitle mt-0.5 text-[12px]">Total</span>
               </div>
             </div>
 
@@ -369,7 +373,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                 </div>
                 <div className="font-ui text-[13.5px] font-bold text-[#5E1230] tabular-nums">
                   {stats.male}{' '}
-                  <span className="font-body text-[13.5px] font-normal text-[#7A4258]">
+                  <span className="font-body text-[14px] font-normal text-[#7A4258]">
                     ({malePct}%)
                   </span>
                 </div>
@@ -384,7 +388,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                 </div>
                 <div className="font-ui text-[13.5px] font-bold text-[#5E1235] tabular-nums">
                   {stats.female}{' '}
-                  <span className="font-body text-[13.5px] font-normal text-[#7A4258]">
+                  <span className="font-body text-[14px] font-normal text-[#7A4258]">
                     ({femalePct}%)
                   </span>
                 </div>
@@ -394,8 +398,11 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
         </div>
 
         {/* Chart 2: Education & Youth Status Horizontal Bar Chart */}
-        <div className="card-rose overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
-          <div className="border-b border-[#F0B8CD] bg-[#FBDCE8] px-5 py-2.5">
+        <div
+          className="panel panel-hover reveal overflow-hidden"
+          style={{ '--i': 2 } as React.CSSProperties}
+        >
+          <div className="border-b border-[#F0B8CD]/75 bg-[#FBDCE8]/85 px-5 py-2.5">
             <h2 className="font-title text-[14.5px] !text-[#6B1235]">
               Education &amp; Youth Status
             </h2>
@@ -409,7 +416,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                   </span>
                   <span className="font-ui text-[13px] font-bold text-[#5E1230] tabular-nums">
                     {bar.count}{' '}
-                    <span className="font-body text-[13px] font-normal text-[#7A4258]">
+                    <span className="font-body text-[13.5px] font-normal text-[#7A4258]">
                       ({bar.pct}%)
                     </span>
                   </span>
@@ -449,8 +456,11 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
         </div>
       )}
 
-      {/* 3. CLEAN SEARCH BAR & WRAPPING FILTER PILLS (No +Add Row, No CSV/JSON clutter) */}
-      <div className="card-rose rounded-xl border border-[#F0B8CD] bg-white px-4 py-3.5 sm:px-5">
+      {/* 3. CLEAN SEARCH BAR & WRAPPING FILTER CONTROLS */}
+      <div
+        className="panel reveal px-4 py-3.5 sm:px-5"
+        style={{ '--i': 3 } as React.CSSProperties}
+      >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A4258]" />
@@ -460,7 +470,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, course, or address..."
               aria-label="Search monthly records"
-              className="w-full rounded-lg border border-[#F0B8CD] bg-[#FFF7FA] py-2 pl-9 pr-3 font-body text-[15px] text-[#2D1A22] placeholder:text-[#7A4258] transition-colors focus:border-[#C23568] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E0638E]/25"
+              className="field w-full rounded-xl border border-[#F0B8CD] bg-[#FFF7FA] py-2 pl-9 pr-3 font-body text-[15.5px] text-[#2D1A22] placeholder:text-[#7A4258] focus:bg-white"
             />
           </div>
 
@@ -477,9 +487,9 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterMode(tab.id)}
-                className={`rounded-lg border px-3 py-1.5 font-ui text-[12.5px] font-semibold transition-all ${
+                className={`btn rounded-lg border px-3 py-1.5 font-ui text-[12.5px] font-semibold ${
                   filterMode === tab.id
-                    ? 'border-[#C23568] bg-[#C23568] text-white shadow-2xs'
+                    ? 'border-[#9E1F4F] bg-[#C23568] text-white shadow-2xs'
                     : 'border-[#F0B8CD] bg-[#F9D3E2]/70 text-[#7A173D] hover:bg-[#F4BBD1]'
                 }`}
               >
@@ -491,24 +501,28 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
       </div>
 
       {/* 4. MAJOR SECTION TITLE DIRECTLY ABOVE MONTHLY AVAILEES TABLE */}
-      <div className="pt-1">
-        <h2 className="font-major-title text-[17px] leading-snug sm:text-[20px]">
+      <div className="reveal pt-1" style={{ '--i': 4 } as React.CSSProperties}>
+        <div className="kicker mb-1.5">Official Monthly Ledger</div>
+        <h2 className="font-major-title text-[19px] sm:text-[23px]">
           TOTAL BATONG MALAKE RESIDENTS AVAILED FIRST TIME JOB SEEKERS SERVICE
         </h2>
-        <p className="font-subtitle mt-1 text-[14.5px]">
+        <p className="font-subtitle mt-1 text-[15px]">
           Monthly Roster for {monthTitleCase} {year} · {stats.total}{' '}
           {stats.total === 1 ? 'Beneficiary' : 'Beneficiaries'}
         </p>
       </div>
 
       {/* 5. CLEAN SCROLLABLE MONTHLY AVAILEES TABLE */}
-      <div className="card-rose overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
+      <div
+        className="panel reveal overflow-hidden"
+        style={{ '--i': 5 } as React.CSSProperties}
+      >
         {records.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <h3 className="font-title text-[18px] text-[#2D1A22]">
               No Records Logged for {monthTitleCase} {year}
             </h3>
-            <p className="font-subtitle mt-2 max-w-md text-[14.5px]">
+            <p className="font-subtitle mt-2 max-w-md text-[15px]">
               Upload applicant form photos from the Upload Forms page to automatically populate this
               monthly roster.
             </p>
@@ -516,7 +530,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
               <button
                 type="button"
                 onClick={onGoToUpload}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#C23568] px-5 py-2.5 font-ui text-[13.5px] font-semibold text-white shadow-xs transition-colors hover:bg-[#A32453]"
+                className="btn btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 font-ui text-[13.5px] font-semibold"
               >
                 <Upload className="h-4 w-4" />
                 Go to Upload Forms
@@ -524,7 +538,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#F0B8CD] bg-[#F9D3E2] px-4 py-2.5 font-ui text-[13.5px] font-semibold text-[#7A173D] transition-colors hover:bg-[#F4BBD1]"
+                className="btn btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-ui text-[13.5px] font-semibold"
               >
                 Open Barangay Settings
               </button>

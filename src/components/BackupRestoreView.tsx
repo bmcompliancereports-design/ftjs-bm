@@ -136,9 +136,12 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Editorial Header Card */}
-      <div className="card-rose overflow-hidden rounded-2xl border border-[#F0B8CD] bg-white">
+      <div
+        className="panel reveal overflow-hidden"
+        style={{ '--i': 0 } as React.CSSProperties}
+      >
         <div className="editorial-pink-crest px-6 py-6 sm:px-8 text-white">
           <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3.5">
@@ -146,10 +149,10 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
                 <HardDrive className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-major-title text-[18px] sm:text-[20px] !text-white">
+                <h2 className="font-major-title text-[20px] sm:text-[23px] !text-white">
                   BARANGAY BACKUP &amp; FILE ARCHIVE
                 </h2>
-                <p className="mt-1 font-subtitle text-[14px] !text-[#FDEEF4]">
+                <p className="mt-1 font-subtitle text-[14.5px] !text-[#FDEEF4]">
                   Keep safe copies of all FTJS records, applicant photos, and official reports on
                   your computer, USB flash drive, or personal Google Drive folder.
                 </p>
@@ -160,8 +163,11 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
                 <div className="font-ui text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#FBDCE8]">
                   Saved on This Device
                 </div>
-                <div className="font-ui text-[16px] font-bold text-white tabular-nums">
-                  {totalRecordCount} total record{totalRecordCount === 1 ? '' : 's'}
+                <div className="mt-0.5 flex items-baseline gap-1.5">
+                  <span className="stat-figure text-[24px] !text-white">{totalRecordCount}</span>
+                  <span className="font-ui text-[12px] font-semibold text-[#FDEEF4]">
+                    total record{totalRecordCount === 1 ? '' : 's'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -192,21 +198,24 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
       {/* Save & Restore Cards */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Save Full Office Backup */}
-        <div className="card-rose flex flex-col justify-between overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
+        <div
+          className="panel panel-hover reveal flex flex-col justify-between overflow-hidden"
+          style={{ '--i': 1 } as React.CSSProperties}
+        >
           <div>
-            <div className="border-b border-[#F0B8CD] bg-[#FBDCE8] px-5 py-3.5">
+            <div className="border-b border-[#F0B8CD]/75 bg-[#FBDCE8]/85 px-5 py-3.5">
               <h3 className="font-title text-[17px] text-[#5E1230]">Save Full Backup File</h3>
-              <p className="font-subtitle mt-0.5 text-[13.5px] text-[#7A4258]">
+              <p className="font-subtitle mt-0.5 text-[14px] text-[#7A4258]">
                 Includes every year, month, applicant photo, and Barangay Settings
               </p>
             </div>
-            <div className="space-y-3 p-5 font-body text-[15px] leading-relaxed text-[#4A2B38]">
+            <div className="space-y-3 p-5 font-body text-[15.5px] leading-relaxed text-[#4A2B38]">
               <p>
                 Download one portable backup file (<strong className="font-ui text-[13.5px]">.json</strong>)
                 at the end of every month so your barangay records stay protected even if you
                 switch computers or clear your browser.
               </p>
-              <div className="rounded-lg border border-[#F0B8CD]/80 bg-[#FFF7FA] px-3.5 py-2.5 text-[14px] text-[#6B1235]">
+              <div className="rounded-lg border border-[#F0B8CD]/80 bg-[#FFF7FA] px-3.5 py-2.5 text-[14.5px] text-[#6B1235]">
                 Tip: Copy the downloaded backup file into your USB drive or drag it into your
                 personal Google Drive folder anytime — no sign-in setup needed.
               </div>
@@ -217,7 +226,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               type="button"
               disabled={busyAction !== null}
               onClick={handleSaveBackup}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#C23568] px-4 py-2.5 font-ui text-[13.5px] font-semibold text-white transition-colors hover:bg-[#A32453] disabled:opacity-50"
+              className="btn btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-ui text-[13.5px] font-semibold disabled:opacity-50"
             >
               {busyAction === 'backup' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -230,9 +239,12 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
         </div>
 
         {/* Restore Saved Backup */}
-        <div className="card-rose flex flex-col justify-between overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
+        <div
+          className="panel panel-hover reveal flex flex-col justify-between overflow-hidden"
+          style={{ '--i': 2 } as React.CSSProperties}
+        >
           <div>
-            <div className="border-b border-[#F0B8CD] bg-[#FBDCE8] px-5 py-3.5">
+            <div className="border-b border-[#F0B8CD]/75 bg-[#FBDCE8]/85 px-5 py-3.5">
               <h3 className="font-title text-[17px] text-[#5E1230]">Restore Saved Backup</h3>
               <p className="font-subtitle mt-0.5 text-[13.5px] text-[#7A4258]">
                 Load records and photos from a previously saved backup file
@@ -313,7 +325,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               type="button"
               disabled={busyAction !== null}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#F0B8CD] bg-[#F9D3E2] px-4 py-2.5 font-ui text-[13.5px] font-semibold text-[#7A173D] transition-colors hover:bg-[#F4BBD1] disabled:opacity-50"
+              className="btn btn-secondary inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-ui text-[13.5px] font-semibold disabled:opacity-50"
             >
               {busyAction === 'restore' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -327,8 +339,11 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
       </div>
 
       {/* Quick Report Filing & Spreadsheet Archive */}
-      <div className="card-rose overflow-hidden rounded-xl border border-[#F0B8CD] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0B8CD] bg-[#FBDCE8] px-5 py-3.5">
+      <div
+        className="panel reveal overflow-hidden"
+        style={{ '--i': 3 } as React.CSSProperties}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0B8CD]/75 bg-[#FBDCE8]/85 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <FolderArchive className="h-4 w-4 text-[#C23568]" />
             <h3 className="font-title text-[17px] text-[#5E1230]">
