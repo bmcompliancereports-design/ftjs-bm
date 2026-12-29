@@ -113,23 +113,29 @@ export function calculateAgeForReportingMonth(
 
 export function normalizeSex(input: string | null | undefined): SexCode {
   const s = (input ?? '').trim().toUpperCase();
-  if (s === 'F' || s.startsWith('FEM')) return 'F';
-  return 'M';
+  if (/^(F|FEMALE|BABAE)\b/.test(s)) return 'F';
+  if (/^(M|MALE|LALAKI)\b/.test(s)) return 'M';
+  return '';
 }
 
 export function normalizeEducationalLevel(input: string | null | undefined): EducationalLevel {
   const s = (input ?? '').trim().toUpperCase();
-  if (
-    s === 'ELEM_HS' ||
-    s.includes('ELEM') ||
-    s.includes('HIGH') ||
-    s.includes('SHS') ||
-    s.includes('JHS') ||
-    s === 'HS'
-  ) {
-    return 'ELEM_HS';
-  }
-  return 'COLLEGE';
+  if (/ELEM|HIGH|SHS|JHS|SECONDARY|^HS$/.test(s)) return 'ELEM_HS';
+  if (/COLLEGE|BACHELOR|UNIVERS|VOC|TECH|TERTIARY/.test(s)) return 'COLLEGE';
+  return '';
+}
+
+/** True when a field counted in the official reports still has to be filled in. */
+export function isMissingReportField(r: FTJSRecord): boolean {
+  return r.sex === '' || r.educationalLevel === '';
+}
+
+export function needsReview(r: FTJSRecord): boolean {
+  return (
+    isMissingReportField(r) ||
+    r.lowConfidenceFields.length > 0 ||
+    (r.overallConfidence !== null && r.overallConfidence < 90)
+  );
 }
 
 export function normalizeOsy(input: string | null | undefined): OsyStatus {
@@ -264,10 +270,10 @@ export function computeConsolidatedSummary(records: FTJSRecord[], year: number):
 
     for (const r of monthRecs) {
       if (r.sex === 'F') female += 1;
-      else male += 1;
+      else if (r.sex === 'M') male += 1;
 
       if (r.educationalLevel === 'ELEM_HS') elemHs += 1;
-      else college += 1;
+      else if (r.educationalLevel === 'COLLEGE') college += 1;
 
       if (r.osy === 'YES') osy += 1;
     }
@@ -364,8 +370,8 @@ export function createEmptyRecord(year: number, monthIndex: number): FTJSRecord 
     dobYear: null,
     age: null,
     ageManualOverride: false,
-    sex: 'M',
-    educationalLevel: 'COLLEGE',
+    sex: '',
+    educationalLevel: '',
     course: '',
     osy: 'NO',
     address: '',

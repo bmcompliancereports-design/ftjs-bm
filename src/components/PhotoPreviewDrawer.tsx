@@ -443,9 +443,12 @@ export const PhotoPreviewDrawer: React.FC<PhotoPreviewDrawerProps> = ({
                   </span>
                   <select
                     value={record.sex}
-                    onChange={(e) => patchField('sex', e.target.value as 'M' | 'F')}
-                    className="mt-1 w-full rounded-lg border border-[#F0B8CD] bg-white px-2.5 py-1.5 font-body text-[15px] text-[#2D1A22] focus:border-[#C23568] focus:ring-2 focus:ring-[#E0638E]/25 focus:outline-none"
+                    onChange={(e) => patchField('sex', e.target.value as FTJSRecord['sex'])}
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 font-body text-[15px] text-[#2D1A22] focus:border-[#C23568] focus:ring-2 focus:ring-[#E0638E]/25 focus:outline-none ${
+                      record.sex === '' ? 'border-[#C97A2B] bg-[#FEF5EA]' : 'border-[#F0B8CD] bg-white'
+                    }`}
                   >
+                    <option value="">Not readable: please select</option>
                     <option value="M">M (Male)</option>
                     <option value="F">F (Female)</option>
                   </select>
@@ -457,10 +460,13 @@ export const PhotoPreviewDrawer: React.FC<PhotoPreviewDrawerProps> = ({
                   <select
                     value={record.educationalLevel}
                     onChange={(e) =>
-                      patchField('educationalLevel', e.target.value as 'ELEM_HS' | 'COLLEGE')
+                      patchField('educationalLevel', e.target.value as FTJSRecord['educationalLevel'])
                     }
-                    className="mt-1 w-full rounded-lg border border-[#F0B8CD] bg-white px-2.5 py-1.5 font-body text-[15px] text-[#2D1A22] focus:border-[#C23568] focus:ring-2 focus:ring-[#E0638E]/25 focus:outline-none"
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 font-body text-[15px] text-[#2D1A22] focus:border-[#C23568] focus:ring-2 focus:ring-[#E0638E]/25 focus:outline-none ${
+                      record.educationalLevel === '' ? 'border-[#C97A2B] bg-[#FEF5EA]' : 'border-[#F0B8CD] bg-white'
+                    }`}
                   >
+                    <option value="">Not readable: please select</option>
                     <option value="COLLEGE">College</option>
                     <option value="ELEM_HS">Elementary / High School</option>
                   </select>

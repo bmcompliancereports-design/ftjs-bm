@@ -5,7 +5,11 @@ import {
   computeConsolidatedSummary,
   detectDuplicates,
   generateRecordsCsv,
+  isMissingReportField,
+  needsReview,
   normalizeDobMonth,
+  normalizeEducationalLevel,
+  normalizeSex,
   toUpperPreserveEnie,
 } from './ftjsLogic';
 import { buildDec2026SampleRecords } from './sampleData';
@@ -76,4 +80,22 @@ test('generateRecordsCsv excludes internal address/contactInfo when official-onl
   assert.ok(officialCsv.includes('VEREÑA'));
   assert.ok(!officialCsv.includes('Purok 2'));
   assert.ok(!officialCsv.includes('0917-512-0011'));
+});
+
+test('unknown sex and educational level stay blank, are not counted, and need review', () => {
+  for (const s of ['', 'N/A', '?', 'UNKNOWN', 'MARIA']) assert.equal(normalizeSex(s), '', s);
+  for (const s of ['M', 'male', 'Lalaki']) assert.equal(normalizeSex(s), 'M', s);
+  for (const s of ['F', 'Female', 'babae']) assert.equal(normalizeSex(s), 'F', s);
+  for (const s of ['', 'N/A']) assert.equal(normalizeEducationalLevel(s), '', s);
+  for (const s of ['COLLEGE', 'Bachelor', 'Tech-Voc']) assert.equal(normalizeEducationalLevel(s), 'COLLEGE', s);
+  for (const s of ['ELEM_HS', 'Senior High School', 'HS']) assert.equal(normalizeEducationalLevel(s), 'ELEM_HS', s);
+
+  const known = buildDec2026SampleRecords()[0];
+  const unknown = { ...known, id: 'x', sex: '' as const, educationalLevel: '' as const };
+  assert.equal(isMissingReportField(unknown), true);
+  assert.equal(needsReview({ ...unknown, overallConfidence: 100, lowConfidenceFields: [] }), true);
+  const { grandTotal } = computeConsolidatedSummary([known, unknown], 2026);
+  assert.equal(grandTotal.total, 2);
+  assert.equal(grandTotal.male + grandTotal.female, 1);
+  assert.equal(grandTotal.elemHs + grandTotal.college, 1);
 });

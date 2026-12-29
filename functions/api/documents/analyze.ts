@@ -52,7 +52,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       `Rules:`,
       `- UPPERCASE lastName, firstName, middleName, and course while STRICTLY preserving Ñ/ñ.`,
       `- dobMonth must be full uppercase month name (JANUARY..DECEMBER), dobDate 1-31, dobYear 4-digit year.`,
-      `- sex must be "M" or "F", educationalLevel must be "ELEM_HS" or "COLLEGE", osy must be "YES" or "NO".`,
+      `- sex must be "M" or "F", educationalLevel must be "ELEM_HS" or "COLLEGE" (use "" for either when the document does not state it; never infer sex from a name), osy must be "YES" or "NO".`,
       `- If no beneficiary rows exist, return "extractedRecords": [].`,
       ``,
       `--- DOCUMENT CONTENT ---`,

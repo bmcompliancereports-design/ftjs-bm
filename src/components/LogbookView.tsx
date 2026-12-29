@@ -15,6 +15,7 @@ import {
   MONTHS,
   calculateAgeForReportingMonth,
   toUpperPreserveEnie,
+  needsReview,
 } from '../utils/ftjsLogic';
 import { PhotoPreviewDrawer } from './PhotoPreviewDrawer';
 import { formatApiErrorDisplay, postApiJson } from '../utils/apiClient';
@@ -65,22 +66,17 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
     let elemHs = 0;
     let osy = 0;
     let verified = 0;
-    let needsReview = 0;
+    let reviewCount = 0;
     let duplicates = 0;
 
     for (const r of records) {
       if (r.sex === 'F') female += 1;
-      else male += 1;
+      else if (r.sex === 'M') male += 1;
       if (r.educationalLevel === 'ELEM_HS') elemHs += 1;
-      else college += 1;
+      else if (r.educationalLevel === 'COLLEGE') college += 1;
       if (r.osy === 'YES') osy += 1;
       if (r.verified) verified += 1;
-      if (
-        r.lowConfidenceFields.length > 0 ||
-        (r.overallConfidence !== null && r.overallConfidence < 90)
-      ) {
-        needsReview += 1;
-      }
+      if (needsReview(r)) reviewCount += 1;
       if (duplicatesMap.has(r.id)) duplicates += 1;
     }
 
@@ -92,7 +88,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
       elemHs,
       osy,
       verified,
-      needsReview,
+      needsReview: reviewCount,
       duplicates,
     };
   }, [records, duplicatesMap]);
@@ -101,13 +97,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
     const q = search.trim().toUpperCase();
     return records.filter((r) => {
       if (filterMode === 'unverified' && r.verified) return false;
-      if (
-        filterMode === 'low-confidence' &&
-        r.lowConfidenceFields.length === 0 &&
-        !(r.overallConfidence !== null && r.overallConfidence < 90)
-      ) {
-        return false;
-      }
+      if (filterMode === 'low-confidence' && !needsReview(r)) return false;
       if (filterMode === 'duplicates' && !duplicatesMap.has(r.id)) return false;
 
       if (!q) return true;
@@ -760,10 +750,13 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                           aria-label={`Row ${idx + 1} Sex`}
                           value={rec.sex}
                           onChange={(e) =>
-                            handleInlinePatch(rec, 'sex', e.target.value as 'M' | 'F')
+                            handleInlinePatch(rec, 'sex', e.target.value as FTJSRecord['sex'])
                           }
-                          className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1.5 font-body text-[15px] text-[#2D1A22] hover:border-[#F0B8CD] focus:border-[#C23568] focus:bg-white focus:outline-none"
+                          className={`w-full rounded-md border px-1.5 py-1.5 font-body text-[15px] text-[#2D1A22] hover:border-[#F0B8CD] focus:border-[#C23568] focus:bg-white focus:outline-none ${
+                            rec.sex === '' ? 'border-[#B8681F] bg-[#FEF5EA]' : 'border-transparent bg-transparent'
+                          }`}
                         >
+                          <option value="">?</option>
                           <option value="M">M</option>
                           <option value="F">F</option>
                         </select>
@@ -778,11 +771,14 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                             handleInlinePatch(
                               rec,
                               'educationalLevel',
-                              e.target.value as 'ELEM_HS' | 'COLLEGE'
+                              e.target.value as FTJSRecord['educationalLevel']
                             )
                           }
-                          className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1.5 font-body text-[15px] text-[#2D1A22] hover:border-[#F0B8CD] focus:border-[#C23568] focus:bg-white focus:outline-none"
+                          className={`w-full rounded-md border px-1.5 py-1.5 font-body text-[15px] text-[#2D1A22] hover:border-[#F0B8CD] focus:border-[#C23568] focus:bg-white focus:outline-none ${
+                            rec.educationalLevel === '' ? 'border-[#B8681F] bg-[#FEF5EA]' : 'border-transparent bg-transparent'
+                          }`}
                         >
+                          <option value="">? Select</option>
                           <option value="COLLEGE">College</option>
                           <option value="ELEM_HS">Elem / HS</option>
                         </select>
