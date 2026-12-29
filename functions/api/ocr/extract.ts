@@ -2,7 +2,33 @@ interface Env {
   AI: Ai;
 }
 
-const MODEL = "@cf/moondream/moondream3.1-9B-A2B";
+const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+
+const OCR_SCHEMA = {
+  type: "object",
+  properties: {
+    lastName: { type: "string" },
+    firstName: { type: "string" },
+    middleName: { type: "string" },
+    course: { type: "string" },
+    dobMonth: { type: "string" },
+    dobDate: { type: "integer" },
+    dobYear: { type: "integer" },
+    sex: { type: "string", enum: ["M", "F"] },
+    educationalLevel: { type: "string", enum: ["ELEM_HS", "COLLEGE"] },
+    osy: { type: "string", enum: ["YES", "NO"] },
+    homeAddress: { type: "string" },
+    contactInfo: { type: "string" },
+    overallConfidence: { type: "integer" },
+    lowConfidenceFields: { type: "array", items: { type: "string" } },
+  },
+  required: [
+    "lastName", "firstName", "middleName", "course",
+    "dobMonth", "dobDate", "dobYear", "sex",
+    "educationalLevel", "osy", "homeAddress", "contactInfo",
+    "overallConfidence", "lowConfidenceFields",
+  ],
+} as const;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -31,35 +57,33 @@ function toInt(v: unknown): number | null {
 }
 
 function normalize(raw: Record<string, unknown>) {
-  const sexRaw = upper(raw.sex ?? raw.Sex);
+  const sexRaw = upper(raw.sex);
   const sex = sexRaw.startsWith("M") ? "M" : sexRaw.startsWith("F") ? "F" : "";
 
-  const eduRaw = upper(raw.educationalLevel ?? raw.education ?? "");
+  const eduRaw = upper(raw.educationalLevel);
   const educationalLevel = /COLLEGE|BACHELOR|VOC|TECH|UNIVERS/.test(eduRaw)
     ? "COLLEGE"
     : /ELEM|ELEMENTARY|HIGH|HS|JUNIOR|SENIOR/.test(eduRaw) ? "ELEM_HS" : "";
 
-  const osyRaw = upper(raw.osy ?? "");
-  const osy = osyRaw.startsWith("Y") ? "YES" : "NO";
-
-  const confidence = toInt(raw.overallConfidence ?? raw.confidence);
-  const lowRaw = raw.lowConfidenceFields ?? raw.low_confidence_fields;
+  const osy = upper(raw.osy).startsWith("Y") ? "YES" : "NO";
+  const confidence = toInt(raw.overallConfidence);
+  const lowRaw = raw.lowConfidenceFields;
   const lowConfidenceFields = Array.isArray(lowRaw)
     ? lowRaw.filter((f): f is string => typeof f === "string") : [];
 
   return {
-    lastName: upper(raw.lastName ?? raw.last_name),
-    firstName: upper(raw.firstName ?? raw.first_name),
-    middleName: upper(raw.middleName ?? raw.middle_name),
+    lastName: upper(raw.lastName),
+    firstName: upper(raw.firstName),
+    middleName: upper(raw.middleName),
     course: upper(raw.course),
-    dobMonth: upper(raw.dobMonth ?? raw.dob_month),
-    dobDate: toInt(raw.dobDate ?? raw.dob_date),
-    dobYear: toInt(raw.dobYear ?? raw.dob_year),
+    dobMonth: upper(raw.dobMonth),
+    dobDate: toInt(raw.dobDate),
+    dobYear: toInt(raw.dobYear),
     sex,
     educationalLevel,
     osy,
-    homeAddress: str(raw.homeAddress ?? raw.address),
-    contactInfo: str(raw.contactInfo ?? raw.contact),
+    homeAddress: str(raw.homeAddress),
+    contactInfo: str(raw.contactInfo),
     overallConfidence: confidence === null ? 0 : Math.max(0, Math.min(100, confidence)),
     lowConfidenceFields,
   };
@@ -92,33 +116,42 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const reportingMonth = str(body.reportingMonth) || "the reporting month";
   const reportingYear = str(body.reportingYear) || "the reporting year";
 
-  const question = [
+  const prompt = [
     "You are an expert Philippine Barangay Records OCR extractor for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).",
     `Reporting Period: ${reportingMonth} ${reportingYear}.`,
-    "Extract all applicant details from this Applicant Information Data Sheet photo.",
-    "Return ONLY one JSON object. No prose, no markdown fences.",
-    "Keys and rules:",
-    '- lastName, firstName, middleName, course: UPPERCASE, preserving Filipino/Spanish diacritics such as Ñ (e.g. VEREÑA, FANDIÑO, BAÑOS). Never flatten Ñ to N.',
+    "Read this Applicant Information Data Sheet photo and extract the applicant details.",
+    "Rules:",
+    "- lastName, firstName, middleName, course: UPPERCASE, preserving Filipino/Spanish diacritics such as Ñ (VEREÑA, FANDIÑO, BAÑOS). Never flatten Ñ to N.",
     '- middleName and course may be "" if absent.',
-    "- dobMonth: full uppercase English month name (e.g. MAY, DECEMBER). dobDate: day number 1-31. dobYear: 4 digits.",
+    "- dobMonth: full uppercase English month name (MAY, DECEMBER). dobDate: day number. dobYear: 4 digits.",
     '- sex: "M" or "F".',
-    '- educationalLevel: "ELEM_HS" for elementary/junior high/senior high/high school, or "COLLEGE" for college level, college graduate, bachelor, vocational/tech-voc/university.',
+    '- educationalLevel: "ELEM_HS" for elementary/junior high/senior high/high school; "COLLEGE" for college level, college graduate, bachelor, vocational/tech-voc/university.',
     '- osy: "YES" or "NO". Default "NO" unless explicitly marked Out of School Youth.',
-    "- homeAddress and contactInfo: copy as written for internal barangay filing.",
+    "- homeAddress and contactInfo: copy as written.",
     "- overallConfidence: integer 0-100, honest.",
-    "- lowConfidenceFields: array of field names that were handwritten, smudged or uncertain.",
-    'Use null or "" for anything blank. Do not invent values.',
+    "- lowConfidenceFields: field names that were handwritten, smudged or uncertain.",
+    'Use "" or 0 for anything blank. Do not invent values.',
   ].join("\n");
 
   try {
     const result = (await env.AI.run(MODEL, {
-      task: "query", image, question,
-      reasoning: false, temperature: 0.1, max_tokens: 2048,
-    })) as { answer?: string };
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: image } },
+            { type: "text", text: prompt },
+          ],
+        },
+      ],
+      guided_json: OCR_SCHEMA,
+      max_tokens: 1024,
+      temperature: 0.1,
+    })) as { response?: string };
 
-    const rawText = (result?.answer ?? "").trim();
+    const rawText = (result?.response ?? "").trim();
     if (!rawText) {
-      return jsonResponse({ error: "Returned an empty form extraction response." }, 502);
+      return jsonResponse({ error: "Returned an empty form extraction response.", modelUsed: MODEL }, 502);
     }
 
     const parsed = extractJson(rawText);
