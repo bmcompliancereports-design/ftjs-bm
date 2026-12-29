@@ -131,9 +131,30 @@ export async function parseApiResponse<T>(
   };
 }
 
-export async function postApiJson<T>(
+export function postApiJson<T>(
   endpoint: string,
   payload: unknown,
+  timeoutMs?: number
+): Promise<ApiCallResult<T>> {
+  return postApi<T>(
+    endpoint,
+    { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+    timeoutMs
+  );
+}
+
+/** Content-Type is deliberately not set: the browser must add the multipart boundary itself. */
+export function postApiForm<T>(
+  endpoint: string,
+  form: FormData,
+  timeoutMs?: number
+): Promise<ApiCallResult<T>> {
+  return postApi<T>(endpoint, { body: form }, timeoutMs);
+}
+
+async function postApi<T>(
+  endpoint: string,
+  init: Pick<RequestInit, 'headers' | 'body'>,
   timeoutMs = 45_000
 ): Promise<ApiCallResult<T>> {
   const controller = new AbortController();
@@ -141,9 +162,8 @@ export async function postApiJson<T>(
 
   try {
     const res = await fetch(endpoint, {
+      ...init,
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
       signal: controller.signal,
     });
     return await parseApiResponse<T>(res, endpoint);

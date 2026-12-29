@@ -14,8 +14,8 @@ export interface PagesContext<Env = PagesEnv> {
   params: Record<string, string | string[]>;
 }
 
-export const OCR_VISION_MODEL = '@cf/moondream/moondream3.1-9B-A2B';
-export const TEXT_ANALYSIS_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+export const OCR_VISION_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+export const TEXT_ANALYSIS_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 
 export const MISSING_AI_BINDING_MESSAGE =
   'AI binding missing — add a Workers AI binding named AI in Pages Settings → Functions';
@@ -370,6 +370,8 @@ export function extractWorkersAiTextResponse(res: unknown): string {
   if (res && typeof res === 'object') {
     const obj = res as Record<string, unknown>;
     if (typeof obj.response === 'string') return obj.response.trim();
+    // Workers AI can return JSON answers as an already-parsed object.
+    if (obj.response && typeof obj.response === 'object') return JSON.stringify(obj.response);
     if (typeof obj.answer === 'string') return obj.answer.trim();
     if (typeof obj.result === 'string') return obj.result.trim();
   }

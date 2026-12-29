@@ -28,11 +28,12 @@ import {
   normalizeSex,
   toUpperPreserveEnie,
 } from '../utils/ftjsLogic';
-import { compressImageForOcr, fileToBase64 } from '../utils/imageProcessor';
+import { base64ToBlob, compressImageForOcr, fileToBase64 } from '../utils/imageProcessor';
 import { savePhoto } from '../utils/indexedDb';
 import {
   MAX_OCR_ATTEMPTS,
   formatApiErrorDisplay,
+  postApiForm,
   postApiJson,
   shouldRetryApiStatus,
 } from '../utils/apiClient';
@@ -131,13 +132,18 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
       }
     }
 
-    const { photo } = prepared;
+    const { photo, base64Raw } = prepared;
     updateQueueItem(queueId, {
       previewUrl: photo.dataUrl,
       status: 'processing',
       attempt: 1,
       error: undefined,
     });
+
+    const form = new FormData();
+    form.append('image', base64ToBlob(base64Raw, photo.mimeType), 'form-photo.jpg');
+    form.append('reportingMonth', monthName);
+    form.append('reportingYear', String(year));
 
     let lastError: OcrQueueError = {
       status: 0,
@@ -154,12 +160,7 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
         await new Promise((r) => setTimeout(r, 900 * (attempt - 1)));
       }
 
-      const apiRes = await postApiJson<{ data?: Record<string, unknown> }>('/api/ocr', {
-        imageDataUri: photo.dataUrl,
-        mimeType: photo.mimeType,
-        reportingMonth: monthName,
-        reportingYear: year,
-      });
+      const apiRes = await postApiForm<{ data?: Record<string, unknown> }>('/api/ocr', form);
 
       if (!apiRes.ok) {
         lastError = apiRes.error;
