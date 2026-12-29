@@ -1,23 +1,46 @@
-interface Env {
-  AI: Ai;
-}
+import {
+  MISSING_AI_BINDING_MESSAGE,
+  OCR_VISION_MODEL,
+  type PagesContext,
+  extractJsonObjectFromAnswer,
+  jsonResponse,
+  readJsonBody,
+  validateOcrPayload,
+} from '../_shared/workersAi';
 
-const MODEL = "@cf/moondream/moondream3.1-9B-A2B";
+const MAX_IMAGE_CHARS = 8_000_000;
 
-const DEFAULT_FIELDS = [
-  "full_name", "address", "date_of_birth", "age", "sex",
-  "civil_status", "contact_number", "purpose", "date_issued",
-];
+const NO_IMAGE_MESSAGE =
+  'No image found. Send a multipart file field named image, or JSON { image: "data:image/jpeg;base64,..." }.';
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
+const OCR_SCHEMA = {
+  type: 'object',
+  properties: {
+    lastName: { type: 'string' },
+    firstName: { type: 'string' },
+    middleName: { type: 'string' },
+    course: { type: 'string' },
+    dobMonth: { type: 'string' },
+    dobDate: { type: 'integer' },
+    dobYear: { type: 'integer' },
+    sex: { type: 'string', enum: ['M', 'F'] },
+    educationalLevel: { type: 'string', enum: ['ELEM_HS', 'COLLEGE'] },
+    osy: { type: 'string', enum: ['YES', 'NO'] },
+    homeAddress: { type: 'string' },
+    contactInfo: { type: 'string' },
+    overallConfidence: { type: 'integer' },
+    lowConfidenceFields: { type: 'array', items: { type: 'string' } },
+  },
+  required: [
+    'lastName', 'firstName', 'middleName', 'course',
+    'dobMonth', 'dobDate', 'dobYear', 'sex',
+    'educationalLevel', 'osy', 'homeAddress', 'contactInfo',
+    'overallConfidence', 'lowConfidenceFields',
+  ],
+};
 
 function toBase64(bytes: Uint8Array): string {
-  let binary = "";
+  let binary = '';
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
@@ -25,89 +48,150 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function normalizeImage(input: unknown): string | null {
-  if (typeof input !== "string" || !input) return null;
-  const value = input.trim();
-  if (value.startsWith("data:image/")) return value;
-  if (/^[A-Za-z0-9+/=\s]+$/.test(value) && value.length > 100) {
-    return `data:image/jpeg;base64,${value.replace(/\s/g, "")}`;
-  }
-  return null;
+interface OcrRequest {
+  image: string; // data: URL or raw base64; '' when the request carried no image
+  mimeType: unknown;
+  reportingMonth: unknown;
+  reportingYear: number;
 }
 
-function extractJson(text: string): unknown | null {
-  if (!text) return null;
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) return null;
-  try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
+/** Reads the body exactly once, as multipart/form-data or as JSON. Returns null if unreadable. */
+async function readOcrRequest(request: Request): Promise<OcrRequest | null> {
+  const contentType = (request.headers.get('content-type') ?? '').toLowerCase();
+
+  if (contentType.includes('multipart/form-data')) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return null;
+    }
+    const entry = ['image', 'file', 'photo', 'images']
+      .map((name) => form.get(name))
+      .find((value) => (typeof value === 'string' ? value.trim() : value && value.size > 0));
+
+    let image = '';
+    let mimeType: unknown = form.get('mimeType');
+    if (typeof entry === 'string') {
+      image = entry.trim();
+    } else if (entry) {
+      image = toBase64(new Uint8Array(await entry.arrayBuffer()));
+      mimeType = entry.type;
+    }
+    return {
+      image,
+      mimeType,
+      reportingMonth: form.get('reportingMonth'),
+      reportingYear: Number(form.get('reportingYear')),
+    };
+  }
+
+  const body = await readJsonBody(request);
+  if (!body) return null;
+  const image = [body.image, body.imageBase64, body.photo, body.imageDataUri].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== ''
+  );
+  return {
+    image: image?.trim() ?? '',
+    mimeType: body.mimeType,
+    reportingMonth: body.reportingMonth,
+    reportingYear: Number(body.reportingYear),
+  };
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  if (!env.AI) {
-    return json({ error: "AI binding missing — add a Workers AI binding named AI in Pages Settings → Functions (or [ai] binding = \"AI\" in wrangler.toml)." }, 500);
-  }
+function buildPrompt(reportingMonth: string, reportingYear: number): string {
+  return [
+    'You are an expert Philippine Barangay Records OCR extractor for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).',
+    `Reporting Period: ${reportingMonth} ${reportingYear}.`,
+    'Read this Applicant Information Data Sheet photo and extract the applicant details.',
+    'Return ONLY one JSON object with these keys: ' + OCR_SCHEMA.required.join(', ') + '.',
+    'Rules:',
+    '- lastName, firstName, middleName, course: UPPERCASE, preserving Filipino/Spanish diacritics such as Ñ (VEREÑA, FANDIÑO, BAÑOS). Never flatten Ñ to N.',
+    '- middleName and course may be "" if absent.',
+    '- dobMonth: full uppercase English month name (MAY, DECEMBER). dobDate: day number. dobYear: 4 digits.',
+    '- sex: "M" or "F".',
+    '- educationalLevel: "ELEM_HS" for elementary/junior high/senior high/high school; "COLLEGE" for college level, college graduate, bachelor, vocational/tech-voc/university.',
+    '- osy: "YES" or "NO". Default "NO" unless explicitly marked Out of School Youth.',
+    '- homeAddress and contactInfo: copy as written.',
+    '- overallConfidence: integer 0-100, honest.',
+    '- lowConfidenceFields: field names that were handwritten, smudged or uncertain.',
+    'Use "" or 0 for anything blank. Do not invent values.',
+  ].join('\n');
+}
 
-  const contentType = request.headers.get("content-type") || "";
-  let image: string | null = null;
-  let fields: string[] = DEFAULT_FIELDS;
+export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const { env, request } = context;
+
+  if (!env?.AI) {
+    return jsonResponse({ error: MISSING_AI_BINDING_MESSAGE }, 500);
+  }
 
   try {
-    if (contentType.includes("application/json")) {
-      const body = (await request.json()) as Record<string, unknown>;
-      image = normalizeImage(body.image ?? body.photo ?? body.file ?? body.data);
-      if (Array.isArray(body.fields) && body.fields.length) {
-        fields = (body.fields as unknown[]).filter((f): f is string => typeof f === "string");
-      }
-    } else {
-      const form = await request.formData();
-      const file = form.get("image") ?? form.get("file") ?? form.get("photo");
-      if (file instanceof File) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        image = `data:${file.type || "image/jpeg"};base64,${toBase64(bytes)}`;
-      } else if (typeof file === "string") {
-        image = normalizeImage(file);
-      }
+    const input = await readOcrRequest(request);
+    if (!input) {
+      return jsonResponse({ error: 'Could not read the request body.' }, 400);
     }
-  } catch {
-    return json({ error: "Could not read the request body." }, 400);
-  }
-
-  if (!image) {
-    return json({ error: "No image found. Send JSON { image: \"data:image/jpeg;base64,...\" } or a multipart file field named image." }, 400);
-  }
-
-  if (image.length > 8_000_000) {
-    return json({ error: "Image too large. Downscale to max 1600px / JPEG 0.8 first." }, 413);
-  }
-
-  const question = [
-    "This is a scanned Philippine barangay form.",
-    "Read it carefully and return ONLY a single JSON object, no prose, no markdown fences.",
-    `Use exactly these keys: ${fields.join(", ")}.`,
-    "Use null for any field that is blank or unreadable. Do not guess values.",
-  ].join(" ");
-
-  try {
-    const result = (await env.AI.run(MODEL, {
-      task: "query", image, question,
-      reasoning: false, temperature: 0.1, max_tokens: 2048,
-    })) as { answer?: string };
-
-    const answer = result?.answer ?? "";
-    const parsed = extractJson(answer);
-
-    if (!parsed) {
-      return json({ error: "Model did not return valid JSON.", raw: answer, model: MODEL }, 422);
+    if (!input.image) {
+      return jsonResponse({ error: NO_IMAGE_MESSAGE }, 400);
+    }
+    if (input.image.length > MAX_IMAGE_CHARS) {
+      return jsonResponse(
+        { error: 'Image too large. Downscale to max 1600px / JPEG 0.8 first.' },
+        413
+      );
     }
 
-    return json({ ok: true, data: parsed, record: parsed, result: parsed, raw: answer, model: MODEL });
+    const isDataUrl = /^data:/i.test(input.image);
+    const validation = validateOcrPayload({
+      imageDataUri: isDataUrl ? input.image : undefined,
+      imageBase64: isDataUrl ? undefined : input.image,
+      mimeType: input.mimeType || 'image/jpeg',
+      reportingMonth: input.reportingMonth,
+      reportingYear: input.reportingYear,
+    });
+    if (!validation.ok) {
+      return jsonResponse({ error: validation.error }, validation.status);
+    }
+
+    const { dataUri, reportingMonth, reportingYear } = validation.data;
+    const result = (await env.AI.run(OCR_VISION_MODEL, {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: dataUri } },
+            { type: 'text', text: buildPrompt(reportingMonth, reportingYear) },
+          ],
+        },
+      ],
+      guided_json: OCR_SCHEMA,
+      max_tokens: 1024,
+      temperature: 0.1,
+    })) as { response?: unknown } | null;
+
+    // Workers AI may return structured output as text or as an already-parsed object.
+    const response = result?.response;
+    const rawText = typeof response === 'string' ? response : JSON.stringify(response ?? '');
+    const extracted = extractJsonObjectFromAnswer(rawText);
+    if (!extracted.ok) {
+      return jsonResponse(
+        {
+          error: `Could not read the form details. Model response: ${rawText.slice(0, 300)}`,
+          rawText,
+          modelUsed: OCR_VISION_MODEL,
+        },
+        422
+      );
+    }
+
+    // The app's records store the address as `address`; the form schema calls it `homeAddress`.
+    const data = { ...extracted.data, address: extracted.data.homeAddress ?? extracted.data.address };
+    return jsonResponse({ data, modelUsed: OCR_VISION_MODEL });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return json({ error: `Workers AI request failed: ${message}`, model: MODEL }, 502);
+    return jsonResponse(
+      { error: `Workers AI OCR request failed: ${message.slice(0, 240)}`, modelUsed: OCR_VISION_MODEL },
+      502
+    );
   }
-};
-
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
-  return json({ ok: Boolean(env.AI), model: MODEL, binding: env.AI ? "present" : "missing" });
-};
+}

@@ -8,6 +8,7 @@ import {
   buildImageDataUri,
   extractJsonObjectFromAnswer,
   extractOfficeXmlText,
+  extractWorkersAiTextResponse,
   validateAssistPayload,
   validateDocumentPayload,
   validateOcrPayload,
@@ -39,83 +40,100 @@ test('functions/api/ocr.ts returns HTTP 500 with clear binding message when env.
   );
 });
 
-test('functions/api/ocr.ts invokes @cf/moondream/moondream3.1-9B-A2B with base64 data URI and parses JSON answer', async () => {
-  const calls: Array<{ model: string; inputs: Record<string, unknown> }> = [];
-  const fakeB64 = 'A'.repeat(64);
-  const dataUri = `data:image/jpeg;base64,${fakeB64}`;
+const OCR_ANSWER = {
+  lastName: 'VEREÑA', firstName: 'JUAN', middleName: 'SANTOS', course: 'BSCS',
+  dobMonth: 'MAY', dobDate: 14, dobYear: 2003, sex: 'M', educationalLevel: 'COLLEGE',
+  osy: 'NO', homeAddress: 'Purok 2', contactInfo: '09171234567',
+  overallConfidence: 96, lowConfidenceFields: [],
+};
 
+async function callOcr(init: RequestInit, response: unknown = JSON.stringify(OCR_ANSWER)) {
+  const calls: Array<{ model: string; inputs: any }> = [];
   const res = await ocrPost({
-    request: new Request('https://example.com/api/ocr', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        imageDataUri: dataUri,
-        reportingMonth: 'DECEMBER',
-        reportingYear: 2026,
-      }),
-    }),
+    request: new Request('https://example.com/api/ocr', { method: 'POST', ...init }),
     env: {
       AI: {
-        async run(model, inputs) {
+        async run(model: string, inputs: Record<string, unknown>) {
           calls.push({ model, inputs });
-          return {
-            answer:
-              '```json\n{"lastName":"VEREÑA","firstName":"JUAN","middleName":"SANTOS","dobMonth":"MAY","dobDate":14,"dobYear":2003,"sex":"M","educationalLevel":"COLLEGE","course":"BSCS","osy":"NO","address":"Purok 2","contactInfo":"09171234567","overallConfidence":96,"lowConfidenceFields":[],"ocrNotes":""}\n```',
-            metrics: { tokens: 120 },
-          };
+          return { response };
         },
       },
     },
     params: {},
   });
+  return { res, calls, body: (await res.json()) as any };
+}
 
-  assert.equal(res.status, 200);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].model, OCR_VISION_MODEL);
-  assert.equal(calls[0].model, '@cf/moondream/moondream3.1-9B-A2B');
-  assert.equal(calls[0].inputs.task, 'query');
-  assert.equal(calls[0].inputs.image, dataUri);
-  assert.equal(typeof calls[0].inputs.question, 'string');
-  assert.equal(calls[0].inputs.reasoning, false);
-  assert.equal(calls[0].inputs.temperature, 0.1);
-  assert.equal(calls[0].inputs.max_tokens, 2048);
+const jsonInit = (payload: unknown): RequestInit => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload),
+});
+const sentImage = (calls: Array<{ inputs: any }>) =>
+  calls[0].inputs.messages[0].content[0].image_url.url;
 
-  const body = (await res.json()) as {
-    data: { lastName: string; dobMonth: string };
-    metrics: { tokens: number };
-  };
-  assert.equal(body.data.lastName, 'VEREÑA');
-  assert.equal(body.data.dobMonth, 'MAY');
-  assert.equal(body.metrics.tokens, 120);
+test('ocr accepts multipart files under image, file, photo, and images', async () => {
+  const bytes = new Uint8Array(100_000).map((_, i) => i % 256);
+  for (const field of ['image', 'file', 'photo', 'images']) {
+    const form = new FormData();
+    form.append(field, new Blob([bytes], { type: 'image/jpeg' }), 'form.jpg');
+    form.append('reportingMonth', 'MAY');
+    form.append('reportingYear', '2025');
+    const { res, calls, body } = await callOcr({ body: form });
+    assert.equal(res.status, 200, field);
+    assert.equal(calls[0].model, OCR_VISION_MODEL);
+    assert.equal(
+      sentImage(calls),
+      `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}`
+    );
+    assert.match(calls[0].inputs.messages[0].content[1].text, /MAY 2025/);
+    assert.equal(body.data.lastName, 'VEREÑA');
+    assert.equal(body.data.address, 'Purok 2');
+  }
 });
 
-test('functions/api/ocr.ts returns HTTP 422 with raw answer text when JSON parsing fails', async () => {
-  const rawAnswer = 'Sorry, the form image was too blurry to extract structured fields.';
+test('ocr accepts JSON data URLs and raw base64 under every supported key', async () => {
+  const raw = 'A'.repeat(64);
+  const dataUri = `data:image/jpeg;base64,${raw}`;
+  for (const key of ['image', 'imageBase64', 'photo', 'imageDataUri']) {
+    for (const value of [raw, dataUri]) {
+      const { res, calls } = await callOcr(jsonInit({ [key]: value }));
+      assert.equal(res.status, 200, key);
+      assert.equal(sentImage(calls), dataUri);
+    }
+  }
+});
 
-  const res = await ocrPost({
-    request: new Request('https://example.com/api/ocr', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        imageDataUri: `data:image/jpeg;base64,${'B'.repeat(64)}`,
-        reportingMonth: 'DECEMBER',
-        reportingYear: 2026,
-      }),
-    }),
-    env: {
-      AI: {
-        async run() {
-          return { answer: rawAnswer, metrics: { tokens: 18 } };
-        },
-      },
-    },
-    params: {},
-  });
+test('ocr accepts a model response that is already a parsed object', async () => {
+  const { res, body } = await callOcr(jsonInit({ image: 'A'.repeat(64) }), OCR_ANSWER);
+  assert.equal(res.status, 200);
+  assert.equal(body.data.firstName, 'JUAN');
+});
 
+test('ocr rejects missing, empty, unsupported, oversized, and unreadable input', async () => {
+  const fileForm = (blob: Blob) => {
+    const form = new FormData();
+    form.append('image', blob, 'x');
+    return { body: form };
+  };
+  const cases: Array<[RequestInit, number, RegExp]> = [
+    [jsonInit({}), 400, /No image found/],
+    [fileForm(new Blob([], { type: 'image/jpeg' })), 400, /No image found/],
+    [fileForm(new Blob(['x'.repeat(64)], { type: 'image/heic' })), 400, /Unsupported image/],
+    [jsonInit({ image: 'A'.repeat(8_000_001) }), 413, /too large/],
+    [{ headers: { 'Content-Type': 'application/json' }, body: '{' }, 400, /Could not read/],
+  ];
+  for (const [init, status, message] of cases) {
+    const { res, calls, body } = await callOcr(init);
+    assert.equal(res.status, status);
+    assert.match(body.error, message);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('ocr returns HTTP 422 with the raw answer when the model does not return JSON', async () => {
+  const { res, body } = await callOcr(jsonInit({ image: 'A'.repeat(64) }), 'Too blurry to read.');
   assert.equal(res.status, 422);
-  const body = (await res.json()) as { error: string; rawText: string };
-  assert.equal(body.rawText, rawAnswer);
-  assert.match(body.error, /too blurry to extract structured fields/);
+  assert.equal(body.rawText, 'Too blurry to read.');
 });
 
 test('health endpoint reports Workers AI binding presence and vision model', async () => {
@@ -130,7 +148,7 @@ test('health endpoint reports Workers AI binding presence and vision model', asy
     aiBindingPresent: boolean;
   };
   assert.equal(bodyNo.ok, true);
-  assert.equal(bodyNo.model, '@cf/moondream/moondream3.1-9B-A2B');
+  assert.equal(bodyNo.model, OCR_VISION_MODEL);
   assert.equal(bodyNo.aiBindingPresent, false);
 
   const withBinding = await healthGet({
@@ -199,4 +217,10 @@ test('validateDocumentPayload, validateAssistPayload, and extractOfficeXmlText w
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   );
   assert.match(text, /VEREÑA, JOHN MICHAEL/);
+});
+
+test('extractWorkersAiTextResponse handles text and already-parsed JSON responses', () => {
+  assert.equal(extractWorkersAiTextResponse({ response: ' OK ' }), 'OK');
+  assert.equal(extractWorkersAiTextResponse({ response: { summary: 'x' } }), '{"summary":"x"}');
+  assert.equal(extractWorkersAiTextResponse({ response: null }), '');
 });
