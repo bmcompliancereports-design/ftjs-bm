@@ -26,8 +26,9 @@ export type FullMonthName =
   | 'NOVEMBER'
   | 'DECEMBER';
 
-export type SexCode = 'M' | 'F';
-export type EducationalLevel = 'ELEM_HS' | 'COLLEGE';
+// '' means not yet known: it must be filled in by a person, never guessed or counted.
+export type SexCode = 'M' | 'F' | '';
+export type EducationalLevel = 'ELEM_HS' | 'COLLEGE' | '';
 export type OsyStatus = 'YES' | 'NO';
 
 export interface FTJSRecord {

@@ -236,7 +236,8 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
   };
 
   const enqueuePhotoFiles = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    // Nothing is filtered out: a file that cannot be opened shows as Failed instead of vanishing.
+    const files = Array.from(fileList);
     if (files.length === 0) return;
 
     const newItems: Array<{ file: File; item: OcrQueueItem }> = files.map((file) => {
@@ -558,7 +559,7 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
             <input
               ref={photoInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               multiple
               className="sr-only"
               onChange={(e) => {

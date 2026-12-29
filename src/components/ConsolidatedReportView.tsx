@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileDown, HardDrive, Loader2, Printer } from 'lucide-react';
+import { AlertTriangle, FileDown, HardDrive, Loader2, Printer } from 'lucide-react';
 import type { BarangaySettings, ConsolidatedSummary } from '../types';
 import { MONTHS } from '../utils/ftjsLogic';
 import { generateConsolidatedDocxBlob } from '../utils/docxExporter';
@@ -23,6 +23,10 @@ export const ConsolidatedReportView: React.FC<ConsolidatedReportViewProps> = ({
 
   const monthName = MONTHS[monthIndex]?.full ?? 'DECEMBER';
   const fileName = `FTJS_${monthName}_${summary.year}_Consolidated.docx`;
+
+  const { grandTotal } = summary;
+  const missingSex = grandTotal.total - grandTotal.male - grandTotal.female;
+  const missingLevel = grandTotal.total - grandTotal.elemHs - grandTotal.college;
 
   const handleDownloadDocx = async () => {
     setExportingDocx(true);
@@ -84,6 +88,17 @@ export const ConsolidatedReportView: React.FC<ConsolidatedReportViewProps> = ({
           </button>
         </div>
       </div>
+
+      {missingSex + missingLevel > 0 && (
+        <div className="no-print flex items-center gap-2 rounded-xl border border-[#C97A2B]/35 bg-[#FEF5EA] px-4 py-2.5 font-body text-[15px] text-[#9A5817]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#C97A2B]" />
+          <span>
+            Not ready to submit: {missingSex} record(s) have no Sex and {missingLevel} have no
+            Educational Level, so the columns do not add up to the total. Fill them in on the FTJS
+            Dashboard (Needs Review).
+          </span>
+        </div>
+      )}
 
       {statusMsg && (
         <div className="no-print rounded-lg border border-[#F0B8CD] bg-[#FBDCE8] px-4 py-2.5 font-ui text-[13.5px] font-semibold text-[#6B1235]">

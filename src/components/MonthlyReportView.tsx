@@ -7,7 +7,7 @@ import {
   Printer,
 } from 'lucide-react';
 import type { BarangaySettings, DuplicateMatch, FTJSRecord } from '../types';
-import { MONTHS } from '../utils/ftjsLogic';
+import { MONTHS, isMissingReportField } from '../utils/ftjsLogic';
 import { generateMonthlyDocxBlob } from '../utils/docxExporter';
 import { printWithExactPageSize, triggerBlobDownload } from '../utils/printHelper';
 
@@ -34,6 +34,8 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({
   const monthName = MONTHS[monthIndex]?.full ?? 'DECEMBER';
   const fileName = `FTJS_${monthName}_${year}_Monthly.docx`;
   const duplicateCount = records.filter((r) => duplicatesMap.has(r.id)).length;
+
+  const missingCount = records.filter(isMissingReportField).length;
 
   const handleDownloadDocx = async () => {
     setExportingDocx(true);
@@ -102,6 +104,16 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({
           <span>
             Warning: {duplicateCount} record(s) in {monthName} {year} are flagged as potential
             duplicates. Review the FTJS Dashboard before DILG/DICT submission.
+          </span>
+        </div>
+      )}
+
+      {missingCount > 0 && (
+        <div className="no-print flex items-center gap-2 rounded-xl border border-[#C97A2B]/35 bg-[#FEF5EA] px-4 py-2.5 font-body text-[15px] text-[#9A5817]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#C97A2B]" />
+          <span>
+            Not ready to submit: {missingCount} record(s) in {monthName} {year} have no Sex or
+            Educational Level. Fill them in on the FTJS Dashboard (Needs Review).
           </span>
         </div>
       )}
