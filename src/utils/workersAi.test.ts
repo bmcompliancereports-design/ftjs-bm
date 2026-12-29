@@ -109,6 +109,17 @@ test('ocr accepts a model response that is already a parsed object', async () =>
   assert.equal(body.data.firstName, 'JUAN');
 });
 
+test('ocr leaves sex and educational level blank when the model is uncertain of them', async () => {
+  const { body } = await callOcr(jsonInit({ image: 'A'.repeat(64) }), {
+    ...OCR_ANSWER,
+    sex: 'F',
+    lowConfidenceFields: ['sex', 'course'],
+  });
+  assert.equal(body.data.sex, '');
+  assert.equal(body.data.educationalLevel, 'COLLEGE');
+  assert.equal(body.data.course, 'BSCS');
+});
+
 test('ocr rejects missing, empty, unsupported, oversized, and unreadable input', async () => {
   const fileForm = (blob: Blob) => {
     const form = new FormData();

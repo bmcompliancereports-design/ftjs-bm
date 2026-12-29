@@ -114,7 +114,7 @@ function buildPrompt(reportingMonth: string, reportingYear: number): string {
     '- osy: "YES" or "NO". Default "NO" unless explicitly marked Out of School Youth.',
     '- homeAddress and contactInfo: copy as written.',
     '- overallConfidence: integer 0-100, honest.',
-    '- lowConfidenceFields: field names that were handwritten, smudged or uncertain.',
+    '- lowConfidenceFields: names of fields you are not certain of because they are blank, unmarked, smudged or hard to read. Always list sex if neither Male nor Female is marked, and educationalLevel if no level is marked.',
     'Use "" or 0 for anything blank. Do not invent values.',
   ].join('\n');
 }
@@ -185,7 +185,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
 
     // The app's records store the address as `address`; the form schema calls it `homeAddress`.
-    const data = { ...extracted.data, address: extracted.data.homeAddress ?? extracted.data.address };
+    const data: Record<string, unknown> = {
+      ...extracted.data,
+      address: extracted.data.homeAddress ?? extracted.data.address,
+    };
+    // The model sometimes guesses these from the name. They are counted in official reports, so
+    // an answer it marks as uncertain is left blank for a person to fill in.
+    const uncertain = Array.isArray(data.lowConfidenceFields) ? data.lowConfidenceFields : [];
+    for (const field of ['sex', 'educationalLevel']) {
+      if (uncertain.includes(field)) data[field] = '';
+    }
     return jsonResponse({ data, modelUsed: OCR_VISION_MODEL });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
