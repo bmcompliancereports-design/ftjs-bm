@@ -18,103 +18,63 @@ export type ApiCallResult<T> =
       rawBody: string;
     };
 
-export function shouldRetryApiStatus(status: number, attempt: number): boolean {
+export function shouldRetryApiStatus(
+  status: number,
+  attempt: number,
+  message?: string
+): boolean {
   if (attempt >= MAX_OCR_ATTEMPTS) return false;
+  if (message && /AI binding missing/i.test(message)) return false;
   if (status === 0) return true; // Network or timeout failure
   if (NON_RETRYABLE_STATUSES.has(status)) return false;
   return status === 408 || status === 429 || status >= 500;
-}
-
-export function formatModelNotFoundMessage(modelName?: string): string {
-  const name = typeof modelName === 'string' ? modelName.trim() : '';
-  return `Model '${name}' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables.`;
-}
-
-function extractModelNameFromErrorText(text: string): string {
-  const quotedModel = text.match(/Model\s+['"`]([^'"`]+)['"`]/i);
-  if (quotedModel?.[1]) return quotedModel[1].trim();
-  const modelsPath = text.match(/models\/([a-z0-9._-]+)/i);
-  if (modelsPath?.[1]) return modelsPath[1].trim();
-  return '';
-}
-
-export function normalizeModelNotFoundMessage(
-  status: number,
-  message: string,
-  rawBody: string,
-  fallbackModelName?: string
-): string {
-  const combined = `${message} ${rawBody}`.toLowerCase();
-  const isModelNotFound =
-    status === 404 &&
-    (combined.includes('model not found') ||
-      (combined.includes('not found') && combined.includes('model')) ||
-      (combined.includes('not_found') && combined.includes('model')));
-
-  if (!isModelNotFound) return message;
-  if (message.includes('check GEMINI_MODEL in Cloudflare Pages environment variables')) {
-    return message;
-  }
-
-  const detected =
-    extractModelNameFromErrorText(message) ||
-    extractModelNameFromErrorText(rawBody) ||
-    (typeof fallbackModelName === 'string' ? fallbackModelName.trim() : '');
-  return formatModelNotFoundMessage(detected);
 }
 
 export function extractErrorMessageFromBody(
   status: number,
   statusText: string,
   rawBody: string,
-  parsed: unknown,
-  fallbackModelName?: string
+  parsed: unknown
 ): string {
-  let extracted = '';
-
   if (parsed && typeof parsed === 'object') {
     const record = parsed as Record<string, unknown>;
     if (typeof record.error === 'string' && record.error.trim()) {
-      extracted = record.error.trim();
-    } else if (typeof record.message === 'string' && record.message.trim()) {
-      extracted = record.message.trim();
-    } else if (record.error && typeof record.error === 'object') {
+      return record.error.trim();
+    }
+    if (typeof record.rawText === 'string' && record.rawText.trim()) {
+      return record.rawText.trim();
+    }
+    if (typeof record.message === 'string' && record.message.trim()) {
+      return record.message.trim();
+    }
+    if (record.error && typeof record.error === 'object') {
       const nested = record.error as Record<string, unknown>;
       if (typeof nested.message === 'string' && nested.message.trim()) {
-        extracted = nested.message.trim();
+        return nested.message.trim();
       }
     }
   }
 
-  if (!extracted) {
-    const trimmed = rawBody.trim();
-    if (trimmed) {
-      // Strip HTML tags cleanly if a proxy or edge gateway returned an HTML error page
-      const plain = trimmed
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (plain) {
-        extracted = plain.slice(0, 240);
-      }
+  const trimmed = rawBody.trim();
+  if (trimmed) {
+    // Strip HTML tags cleanly if a proxy or edge gateway returned an HTML error page
+    const plain = trimmed
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (plain) {
+      return plain.slice(0, 600);
     }
   }
 
-  if (!extracted) {
-    extracted = statusText
-      ? `HTTP ${status} ${statusText}`
-      : `Server request failed (HTTP ${status}).`;
-  }
-
-  return normalizeModelNotFoundMessage(status, extracted, rawBody, fallbackModelName);
+  return statusText ? `HTTP ${status} ${statusText}` : `Server request failed (HTTP ${status}).`;
 }
 
 export async function parseApiResponse<T>(
   res: Pick<Response, 'ok' | 'status' | 'statusText' | 'text'>,
-  endpoint: string,
-  options?: { fallbackModelName?: string }
+  endpoint: string
 ): Promise<ApiCallResult<T>> {
   const status = res.status;
   const statusText = res.statusText || '';
@@ -132,13 +92,7 @@ export async function parseApiResponse<T>(
   }
 
   if (!res.ok) {
-    const message = extractErrorMessageFromBody(
-      status,
-      statusText,
-      rawBody,
-      parsed,
-      options?.fallbackModelName
-    );
+    const message = extractErrorMessageFromBody(status, statusText, rawBody, parsed);
     console.error(`[API ${endpoint}] Request failed (HTTP ${status})`, {
       endpoint,
       status,
@@ -177,50 +131,10 @@ export async function parseApiResponse<T>(
   };
 }
 
-export async function getApiJson<T>(
-  endpoint: string,
-  timeoutMs = 15_000
-): Promise<ApiCallResult<T>> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(endpoint, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    return await parseApiResponse<T>(res, endpoint);
-  } catch (err) {
-    const isAbort =
-      err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
-    const message = isAbort
-      ? 'Request timed out while contacting the server.'
-      : err instanceof Error && err.message
-        ? err.message
-        : 'Network error while contacting the server.';
-    console.error(`[API ${endpoint}] Network/request failure`, {
-      endpoint,
-      status: 0,
-      message,
-      error: err,
-    });
-    return {
-      ok: false,
-      status: 0,
-      error: { status: 0, message },
-      rawBody: '',
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function postApiJson<T>(
   endpoint: string,
   payload: unknown,
-  timeoutMs = 45_000,
-  options?: { fallbackModelName?: string }
+  timeoutMs = 45_000
 ): Promise<ApiCallResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -232,7 +146,7 @@ export async function postApiJson<T>(
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-    return await parseApiResponse<T>(res, endpoint, options);
+    return await parseApiResponse<T>(res, endpoint);
   } catch (err) {
     const isAbort =
       err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));

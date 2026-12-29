@@ -1,11 +1,9 @@
-import { type PagesContext, jsonResponse, resolveModel } from '../_shared/geminiProxy';
+import { OCR_VISION_MODEL, type PagesContext, jsonResponse } from '../_shared/workersAi';
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
-  const configuredModel = context.env.GEMINI_MODEL?.trim() || null;
   return jsonResponse({
     ok: true,
-    model: resolveModel(context.env.GEMINI_MODEL),
-    configuredModel,
-    keyPresent: Boolean(context.env.GEMINI_API_KEY?.trim()),
+    model: OCR_VISION_MODEL,
+    aiBindingPresent: Boolean(context.env?.AI),
   });
 }

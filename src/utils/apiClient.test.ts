@@ -15,28 +15,61 @@ test('parseApiResponse captures HTTP status, parses JSON error, and logs full bo
   };
 
   try {
-    const raw = JSON.stringify({ error: 'API key missing on server', detail: 'GEMINI_API_KEY' });
+    const raw = JSON.stringify({
+      error: 'AI binding missing — add a Workers AI binding named AI in Pages Settings → Functions',
+    });
     const res = await parseApiResponse(
       {
         ok: false,
-        status: 503,
-        statusText: 'Service Unavailable',
+        status: 500,
+        statusText: 'Internal Server Error',
         text: async () => raw,
       },
-      '/api/ocr/extract'
+      '/api/ocr'
     );
 
     assert.equal(res.ok, false);
     if (!res.ok) {
       assert.deepEqual(res.error, {
-        status: 503,
-        message: 'API key missing on server',
+        status: 500,
+        message:
+          'AI binding missing — add a Workers AI binding named AI in Pages Settings → Functions',
       });
       assert.equal(res.rawBody, raw);
     }
     assert.equal(logged.length, 1);
-    assert.match(String(logged[0][0]), /\/api\/ocr\/extract/);
+    assert.match(String(logged[0][0]), /\/api\/ocr/);
     assert.equal((logged[0][1] as { body: string }).body, raw);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test('parseApiResponse surfaces HTTP 422 rawText so the UI displays unparseable OCR output', async () => {
+  const origError = console.error;
+  console.error = () => {};
+  try {
+    const raw = JSON.stringify({
+      rawText: 'Unstructured model reply: Juan Dela Cruz, born May 2002',
+    });
+    const res = await parseApiResponse(
+      {
+        ok: false,
+        status: 422,
+        statusText: 'Unprocessable Entity',
+        text: async () => raw,
+      },
+      '/api/ocr'
+    );
+
+    assert.equal(res.ok, false);
+    if (!res.ok) {
+      assert.equal(res.error.status, 422);
+      assert.equal(
+        res.error.message,
+        'Unstructured model reply: Juan Dela Cruz, born May 2002'
+      );
+    }
   } finally {
     console.error = origError;
   }
@@ -54,7 +87,7 @@ test('parseApiResponse handles non-JSON HTML error bodies cleanly without throwi
         statusText: 'Bad Gateway',
         text: async () => html,
       },
-      '/api/ocr/extract'
+      '/api/ocr'
     );
 
     assert.equal(res.ok, false);
@@ -92,7 +125,7 @@ test('parseApiResponse rejects HTTP 200 non-JSON HTML fallback instead of crashi
   }
 });
 
-test('shouldRetryApiStatus enforces strict 3-attempt cap and skips non-retryable client/config errors', () => {
+test('shouldRetryApiStatus enforces strict 3-attempt cap and skips 422 / missing AI binding errors', () => {
   assert.equal(MAX_OCR_ATTEMPTS, 3);
   // Transient errors retry only on attempt 1 and 2, never on attempt 3+
   assert.equal(shouldRetryApiStatus(500, 1), true);
@@ -103,59 +136,20 @@ test('shouldRetryApiStatus enforces strict 3-attempt cap and skips non-retryable
   assert.equal(shouldRetryApiStatus(0, 2), true);
   assert.equal(shouldRetryApiStatus(0, 3), false);
 
-  // Client/config errors stop immediately without silent retrying
+  // Missing Workers AI binding stops immediately without silent retrying
+  assert.equal(
+    shouldRetryApiStatus(
+      500,
+      1,
+      'AI binding missing — add a Workers AI binding named AI in Pages Settings → Functions'
+    ),
+    false
+  );
+
+  // Client/parse errors stop immediately without silent retrying
   assert.equal(shouldRetryApiStatus(400, 1), false);
   assert.equal(shouldRetryApiStatus(403, 1), false);
   assert.equal(shouldRetryApiStatus(404, 1), false);
-  assert.equal(shouldRetryApiStatus(405, 1), false);
+  assert.equal(shouldRetryApiStatus(422, 1), false);
   assert.equal(shouldRetryApiStatus(503, 1), false);
-});
-
-test('parseApiResponse surfaces clear Cloudflare GEMINI_MODEL message on 404 model not found', async () => {
-  const origError = console.error;
-  console.error = () => {};
-  try {
-    const raw = JSON.stringify({
-      error: 'models/custom-missing-model is not found for API version v1beta',
-    });
-    const res = await parseApiResponse(
-      {
-        ok: false,
-        status: 404,
-        statusText: 'Not Found',
-        text: async () => raw,
-      },
-      '/api/ocr/extract'
-    );
-
-    assert.equal(res.ok, false);
-    if (!res.ok) {
-      assert.equal(res.error.status, 404);
-      assert.equal(
-        res.error.message,
-        "Model 'custom-missing-model' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables."
-      );
-    }
-
-    const fallbackRes = await parseApiResponse(
-      {
-        ok: false,
-        status: 404,
-        statusText: 'Not Found',
-        text: async () => JSON.stringify({ error: 'model not found' }),
-      },
-      '/api/ocr/extract',
-      { fallbackModelName: 'env-configured-model' }
-    );
-
-    assert.equal(fallbackRes.ok, false);
-    if (!fallbackRes.ok) {
-      assert.equal(
-        fallbackRes.error.message,
-        "Model 'env-configured-model' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables."
-      );
-    }
-  } finally {
-    console.error = origError;
-  }
 });

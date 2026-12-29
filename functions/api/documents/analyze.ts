@@ -1,94 +1,97 @@
 import {
-  DOC_EXTRACT_SCHEMA,
+  MISSING_AI_BINDING_MESSAGE,
+  TEXT_ANALYSIS_MODEL,
   type PagesContext,
+  extractBasicPdfText,
+  extractJsonObjectFromAnswer,
   extractOfficeXmlText,
-  formatGeminiError,
-  getGeminiClient,
+  extractWorkersAiTextResponse,
   jsonResponse,
   readJsonBody,
-  resolveModel,
   validateDocumentPayload,
-} from '../../_shared/geminiProxy';
+} from '../../_shared/workersAi';
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  const targetModel = resolveModel(context.env.GEMINI_MODEL);
+  const { env, request } = context;
+
+  if (!env?.AI) {
+    return jsonResponse({ error: MISSING_AI_BINDING_MESSAGE }, 500);
+  }
+
   try {
-    const body = await readJsonBody(context.request);
+    const body = await readJsonBody(request);
     const validation = validateDocumentPayload(body);
     if (!validation.ok) {
       return jsonResponse({ error: validation.error }, validation.status);
     }
 
     const { fileBase64, mimeType, fileName, question, taskMode } = validation.data;
-    const ai = getGeminiClient(context.env.GEMINI_API_KEY);
+    const extractedText =
+      mimeType === 'application/pdf'
+        ? extractBasicPdfText(fileBase64)
+        : await extractOfficeXmlText(fileBase64, mimeType);
 
-    const instructions = [
+    if (!extractedText) {
+      return jsonResponse(
+        {
+          error:
+            'No readable text could be extracted from this file. For scanned images or image-only PDFs, upload photos via Upload Photos instead.',
+        },
+        422
+      );
+    }
+
+    const prompt = [
       `You are a compliance document analyst for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).`,
-      `Uploaded file: "${fileName}" (${mimeType}).`,
-      `Mode: ${taskMode}.`,
+      `Uploaded file: "${fileName}" (${mimeType}). Mode: ${taskMode}.`,
       question
         ? `User Question: ${question}`
         : `Summarize key points, verify any beneficiary totals or compliance details, and extract structured FTJS beneficiary rows if present.`,
-      `Rules for extractedRecords:`,
-      `- If the document contains a beneficiary roster, table, or list of applicants, extract EVERY row into extractedRecords.`,
-      `- Auto-UPPERCASE lastName, firstName, middleName, and course while STRICTLY preserving Ñ/ñ.`,
+      `Return ONLY a valid JSON object matching this shape (no markdown fences):`,
+      `{"summary":"","keyPoints":[],"answer":"","extractedRecords":[{"lastName":"","firstName":"","middleName":"","dobMonth":"","dobDate":0,"dobYear":0,"sex":"M","educationalLevel":"COLLEGE","course":"","osy":"NO","address":"","contactInfo":""}]}`,
+      `Rules:`,
+      `- UPPERCASE lastName, firstName, middleName, and course while STRICTLY preserving Ñ/ñ.`,
       `- dobMonth must be full uppercase month name (JANUARY..DECEMBER), dobDate 1-31, dobYear 4-digit year.`,
       `- sex must be "M" or "F", educationalLevel must be "ELEM_HS" or "COLLEGE", osy must be "YES" or "NO".`,
-      `- If the document has no applicant roster rows, return an empty extractedRecords array [].`,
-      `- Ground your summary, keyPoints, and answer strictly in the uploaded file.`,
+      `- If no beneficiary rows exist, return "extractedRecords": [].`,
+      ``,
+      `--- DOCUMENT CONTENT ---`,
+      extractedText.slice(0, 24000),
     ].join('\n');
 
-    let interaction;
-    try {
-      interaction = await ai.interactions.create({
-        model: targetModel,
-        input: [
-          {
-            type: 'document',
-            mime_type: mimeType as 'application/pdf',
-            data: fileBase64,
-          },
-          {
-            type: 'text',
-            text: instructions,
-          },
-        ],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: DOC_EXTRACT_SCHEMA,
+    const res = await env.AI.run(TEXT_ANALYSIS_MODEL, {
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a Philippine barangay RA 11261 compliance analyst. Output strictly valid JSON only.',
         },
-        store: false,
-      });
-    } catch (docErr) {
-      if (mimeType !== 'application/pdf') {
-        const extractedText = await extractOfficeXmlText(fileBase64, mimeType);
-        if (!extractedText) {
-          throw docErr;
-        }
-        interaction = await ai.interactions.create({
-          model: targetModel,
-          input: `${instructions}\n\n--- EXTRACTED DOCUMENT CONTENT ---\n${extractedText}`,
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: DOC_EXTRACT_SCHEMA,
-          },
-          store: false,
-        });
-      } else {
-        throw docErr;
-      }
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.1,
+      max_tokens: 2048,
+    });
+
+    const rawText = extractWorkersAiTextResponse(res);
+    const extracted = extractJsonObjectFromAnswer(rawText);
+
+    if (!extracted.ok) {
+      const raw = extracted.rawText || '(empty response)';
+      return jsonResponse(
+        {
+          error: `Could not parse JSON from document analysis. Raw response: ${raw}`,
+          rawText: raw,
+        },
+        422
+      );
     }
 
-    const rawText = interaction.output_text?.trim();
-    if (!rawText) {
-      return jsonResponse({ error: 'Returned an empty document analysis response.' }, 502);
-    }
-    const parsed = JSON.parse(rawText);
-    return jsonResponse({ data: parsed, modelUsed: targetModel });
+    return jsonResponse({ data: extracted.data, modelUsed: TEXT_ANALYSIS_MODEL });
   } catch (err) {
-    const { status, message } = formatGeminiError(err, targetModel);
-    return jsonResponse({ error: message }, status);
+    const message = err instanceof Error ? err.message : String(err);
+    return jsonResponse(
+      { error: `Document analysis failed: ${message.slice(0, 240)}` },
+      502
+    );
   }
 }

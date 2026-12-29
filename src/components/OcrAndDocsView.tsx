@@ -33,7 +33,6 @@ import { savePhoto } from '../utils/indexedDb';
 import {
   MAX_OCR_ATTEMPTS,
   formatApiErrorDisplay,
-  getApiJson,
   postApiJson,
   shouldRetryApiStatus,
 } from '../utils/apiClient';
@@ -83,9 +82,6 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
     new Map()
   );
   const activeJobsRef = useRef(0);
-  const serverHealthPromiseRef = useRef<Promise<{ model?: string; keyPresent?: boolean } | null> | null>(
-    null
-  );
 
   // --- Document & File Reader State (.pdf, .docx, .xlsx, .pptx) ---
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -109,17 +105,6 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
 
   const updateQueueItem = (id: string, patch: Partial<OcrQueueItem>) => {
     setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  };
-
-  const fetchServerHealthOnce = async (): Promise<{ model?: string; keyPresent?: boolean } | null> => {
-    if (!serverHealthPromiseRef.current) {
-      serverHealthPromiseRef.current = getApiJson<{
-        ok: boolean;
-        model?: string;
-        keyPresent?: boolean;
-      }>('/api/health').then((res) => (res.ok ? res.data : null));
-    }
-    return serverHealthPromiseRef.current;
   };
 
   const processSinglePhoto = async (file: File, queueId: string): Promise<FTJSRecord | null> => {
@@ -146,16 +131,13 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
       }
     }
 
-    const { photo, base64Raw } = prepared;
+    const { photo } = prepared;
     updateQueueItem(queueId, {
       previewUrl: photo.dataUrl,
       status: 'processing',
       attempt: 1,
       error: undefined,
     });
-
-    const health = await fetchServerHealthOnce();
-    const serverModelName = typeof health?.model === 'string' ? health.model : undefined;
 
     let lastError: OcrQueueError = {
       status: 0,
@@ -172,21 +154,16 @@ export const OcrAndDocsView: React.FC<OcrAndDocsViewProps> = ({
         await new Promise((r) => setTimeout(r, 900 * (attempt - 1)));
       }
 
-      const apiRes = await postApiJson<{ data?: Record<string, unknown> }>(
-        '/api/ocr/extract',
-        {
-          imageBase64: base64Raw,
-          mimeType: photo.mimeType,
-          reportingMonth: monthName,
-          reportingYear: year,
-        },
-        45_000,
-        { fallbackModelName: serverModelName }
-      );
+      const apiRes = await postApiJson<{ data?: Record<string, unknown> }>('/api/ocr', {
+        imageDataUri: photo.dataUrl,
+        mimeType: photo.mimeType,
+        reportingMonth: monthName,
+        reportingYear: year,
+      });
 
       if (!apiRes.ok) {
         lastError = apiRes.error;
-        if (!shouldRetryApiStatus(apiRes.status, attempt)) {
+        if (!shouldRetryApiStatus(apiRes.status, attempt, apiRes.error.message)) {
           break;
         }
         continue;

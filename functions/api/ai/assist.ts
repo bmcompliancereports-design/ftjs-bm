@@ -1,25 +1,28 @@
 import {
+  MISSING_AI_BINDING_MESSAGE,
+  TEXT_ANALYSIS_MODEL,
   type PagesContext,
-  formatGeminiError,
-  getGeminiClient,
+  extractWorkersAiTextResponse,
   jsonResponse,
   readJsonBody,
-  resolveModel,
   validateAssistPayload,
-} from '../../_shared/geminiProxy';
+} from '../../_shared/workersAi';
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  const targetModel = resolveModel(context.env.GEMINI_MODEL);
+  const { env, request } = context;
+
+  if (!env?.AI) {
+    return jsonResponse({ error: MISSING_AI_BINDING_MESSAGE }, 500);
+  }
+
   try {
-    const body = await readJsonBody(context.request);
+    const body = await readJsonBody(request);
     const validation = validateAssistPayload(body);
     if (!validation.ok) {
       return jsonResponse({ error: validation.error }, validation.status);
     }
 
     const { prompt, mode, contextSummary } = validation.data;
-    const ai = getGeminiClient(context.env.GEMINI_API_KEY);
-
     const systemInstruction = [
       `You are the RA 11261 (First Time Jobseekers Assistance Act) compliance specialist for Barangay Batong Malake, Los Baños, Laguna.`,
       `Provide concise, accurate, formal Philippine local government compliance guidance for DILG/DICT reporting.`,
@@ -27,23 +30,29 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       `Task focus: ${mode}.`,
     ].join(' ');
 
-    const fullInput = contextSummary
+    const userMessage = contextSummary
       ? `CURRENT BARANGAY REPORTING DATA:\n${contextSummary}\n\nREQUEST:\n${prompt}`
       : prompt;
 
-    const interaction = await ai.interactions.create({
-      model: targetModel,
-      system_instruction: systemInstruction,
-      input: fullInput,
-      store: false,
+    const res = await env.AI.run(TEXT_ANALYSIS_MODEL, {
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userMessage },
+      ],
+      temperature: 0.2,
+      max_tokens: 1536,
     });
 
+    const reply = extractWorkersAiTextResponse(res);
     return jsonResponse({
-      reply: interaction.output_text?.trim() || 'No response generated.',
-      modelUsed: targetModel,
+      reply: reply || 'No response generated.',
+      modelUsed: TEXT_ANALYSIS_MODEL,
     });
   } catch (err) {
-    const { status, message } = formatGeminiError(err, targetModel);
-    return jsonResponse({ error: message }, status);
+    const message = err instanceof Error ? err.message : String(err);
+    return jsonResponse(
+      { error: `Compliance guide request failed: ${message.slice(0, 240)}` },
+      502
+    );
   }
 }
