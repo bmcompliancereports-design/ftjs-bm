@@ -41,7 +41,6 @@ export const DEFAULT_SETTINGS: BarangaySettings = {
   sealDataUrl: '/assets/official-seal.png',
   signatureDataUrl: '/assets/chairman-signature.png',
   showSignature: true,
-  geminiModel: 'gemini-helium',
 };
 
 /**

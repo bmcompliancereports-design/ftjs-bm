@@ -29,7 +29,6 @@ export type FullMonthName =
 export type SexCode = 'M' | 'F';
 export type EducationalLevel = 'ELEM_HS' | 'COLLEGE';
 export type OsyStatus = 'YES' | 'NO';
-export type GeminiModelOption = 'gemini-helium' | 'gemini-3.5-flash-lite';
 
 export interface FTJSRecord {
   id: string;
@@ -85,7 +84,6 @@ export interface BarangaySettings {
   sealDataUrl: string; // Default '/assets/official-seal.png' or uploaded custom data URL
   signatureDataUrl: string; // Default '/assets/chairman-signature.png' or uploaded custom data URL
   showSignature: boolean;
-  geminiModel: GeminiModelOption;
 }
 
 export interface DuplicateMatch {
@@ -121,12 +119,17 @@ export interface ConsolidatedSummary {
   };
 }
 
+export interface OcrQueueError {
+  status: number;
+  message: string;
+}
+
 export interface OcrQueueItem {
   id: string;
   fileName: string;
-  status: 'queued' | 'compressing' | 'processing' | 'retrying' | 'done' | 'error';
+  status: 'queued' | 'compressing' | 'processing' | 'retrying' | 'done' | 'failed';
   attempt: number;
-  error?: string;
+  error?: OcrQueueError;
   recordId?: string;
   confidence?: number;
   previewUrl?: string;

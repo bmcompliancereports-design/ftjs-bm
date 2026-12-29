@@ -11,6 +11,7 @@ import {
 } from '../../_shared/geminiProxy';
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const targetModel = resolveModel(context.env.GEMINI_MODEL);
   try {
     const body = await readJsonBody(context.request);
     const validation = validateDocumentPayload(body);
@@ -20,7 +21,6 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
     const { fileBase64, mimeType, fileName, question, taskMode } = validation.data;
     const ai = getGeminiClient(context.env.GEMINI_API_KEY);
-    const targetModel = resolveModel(undefined, context.env.GEMINI_MODEL);
 
     const instructions = [
       `You are a compliance document analyst for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).`,
@@ -88,7 +88,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const parsed = JSON.parse(rawText);
     return jsonResponse({ data: parsed, modelUsed: targetModel });
   } catch (err) {
-    const { status, message } = formatGeminiError(err);
+    const { status, message } = formatGeminiError(err, targetModel);
     return jsonResponse({ error: message }, status);
   }
 }

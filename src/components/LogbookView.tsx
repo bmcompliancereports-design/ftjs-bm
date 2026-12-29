@@ -10,20 +10,20 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
-import type { DuplicateMatch, FTJSRecord, GeminiModelOption } from '../types';
+import type { DuplicateMatch, FTJSRecord } from '../types';
 import {
   MONTHS,
   calculateAgeForReportingMonth,
   toUpperPreserveEnie,
 } from '../utils/ftjsLogic';
 import { PhotoPreviewDrawer } from './PhotoPreviewDrawer';
+import { formatApiErrorDisplay, postApiJson } from '../utils/apiClient';
 
 interface LogbookViewProps {
   records: FTJSRecord[];
   year: number;
   monthIndex: number;
   duplicatesMap: Map<string, DuplicateMatch>;
-  geminiModel: GeminiModelOption;
   onUpdateRecord: (record: FTJSRecord) => void;
   onDeleteRecord: (id: string) => void;
   onGoToUpload: () => void;
@@ -42,7 +42,6 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
   year,
   monthIndex,
   duplicatesMap,
-  geminiModel,
   onUpdateRecord,
   onDeleteRecord,
   onGoToUpload,
@@ -162,24 +161,18 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
         duplicate: duplicatesMap.get(r.id)?.matchType ?? null,
       }));
 
-      const res = await fetch('/api/ai/assist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'audit',
-          model: geminiModel,
-          contextSummary: JSON.stringify(
-            { period: `${monthName} ${year}`, totals: stats, rows: compactRoster },
-            null,
-            2
-          ),
-          prompt:
-            'Perform a concise pre-submission DILG/DICT quality review of this monthly RA 11261 roster. Flag any missing fields, unusual ages, blank courses, duplicates, unverified rows, or formatting issues, and confirm readiness for submission.',
-        }),
+      const apiRes = await postApiJson<{ reply: string }>('/api/ai/assist', {
+        mode: 'audit',
+        contextSummary: JSON.stringify(
+          { period: `${monthName} ${year}`, totals: stats, rows: compactRoster },
+          null,
+          2
+        ),
+        prompt:
+          'Perform a concise pre-submission DILG/DICT quality review of this monthly RA 11261 roster. Flag any missing fields, unusual ages, blank courses, duplicates, unverified rows, or formatting issues, and confirm readiness for submission.',
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Verification check failed.');
-      setAuditResult(data.reply);
+      if (!apiRes.ok) throw new Error(formatApiErrorDisplay(apiRes.error));
+      setAuditResult(apiRes.data.reply);
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : 'Unable to complete record verification.');
     } finally {

@@ -21,17 +21,16 @@ export const ALLOWED_DOC_MIMES = new Set([
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+
 const SAFE_MODEL_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
-export function resolveModel(requested?: unknown, envModel?: string): string {
+export function resolveModel(envModel?: string): string {
   const configuredEnv = typeof envModel === 'string' ? envModel.trim() : '';
   if (configuredEnv && SAFE_MODEL_RE.test(configuredEnv)) {
     return configuredEnv;
   }
-  if (requested === 'gemini-3.5-flash-lite') {
-    return 'gemini-3.5-flash-lite';
-  }
-  return 'gemini-helium';
+  return DEFAULT_GEMINI_MODEL;
 }
 
 export function getGeminiClient(apiKey?: string): GoogleGenAI {
@@ -65,13 +64,32 @@ export async function readJsonBody(request: Request): Promise<Record<string, unk
   }
 }
 
-export function formatGeminiError(err: unknown): { status: number; message: string } {
+export function formatGeminiError(
+  err: unknown,
+  modelName?: string
+): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
+  const lower = raw.toLowerCase();
+  const errStatus =
+    typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : undefined;
+
   if (raw.includes('GEMINI_API_KEY is not configured')) {
     return {
       status: 503,
       message:
         'Server Gemini API key is not configured. Add GEMINI_API_KEY in Cloudflare Pages Environment Variables.',
+    };
+  }
+  if (
+    (errStatus === 404 || raw.includes('404') || lower.includes('not_found') || lower.includes('not found')) &&
+    (lower.includes('model') || lower.includes('not found') || errStatus === 404)
+  ) {
+    const resolvedName = typeof modelName === 'string' ? modelName.trim() : '';
+    return {
+      status: 404,
+      message: `Model '${resolvedName}' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables.`,
     };
   }
   if (raw.includes('403') || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID')) {

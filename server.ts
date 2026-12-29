@@ -31,22 +31,39 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
 const SAFE_MODEL_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
-function resolveModel(requested?: unknown): string {
+function resolveModel(): string {
   const envModel = process.env.GEMINI_MODEL?.trim() ?? '';
   if (envModel && SAFE_MODEL_RE.test(envModel)) return envModel;
-  if (requested === 'gemini-3.5-flash-lite') return 'gemini-3.5-flash-lite';
-  // Default to gemini-helium for high-accuracy vision, document analysis, and general intelligence
-  return 'gemini-helium';
+  return DEFAULT_GEMINI_MODEL;
 }
 
-function formatGeminiError(err: unknown): { status: number; message: string } {
+function formatGeminiError(
+  err: unknown,
+  modelName?: string
+): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
+  const lower = raw.toLowerCase();
+  const errStatus =
+    typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : undefined;
   if (raw.includes('GEMINI_API_KEY is not configured')) {
     return {
       status: 503,
       message: 'Server Gemini API key is not configured. Please check Settings > Secrets.',
+    };
+  }
+  if (
+    (errStatus === 404 || raw.includes('404') || lower.includes('not_found') || lower.includes('not found')) &&
+    (lower.includes('model') || lower.includes('not found') || errStatus === 404)
+  ) {
+    const resolvedName = typeof modelName === 'string' ? modelName.trim() : '';
+    return {
+      status: 404,
+      message: `Model '${resolvedName}' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables.`,
     };
   }
   if (raw.includes('403') || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID')) {
@@ -206,13 +223,20 @@ async function startServer() {
 
   // Health check
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    const configuredModel = process.env.GEMINI_MODEL?.trim() || null;
+    res.json({
+      ok: true,
+      model: resolveModel(),
+      configuredModel,
+      keyPresent: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    });
   });
 
   // 1. Gemini Vision OCR endpoint for Applicant Info Data Sheet photos
   app.post('/api/ocr/extract', async (req, res) => {
+    const targetModel = resolveModel();
     try {
-      const { imageBase64, mimeType, reportingMonth, reportingYear, model } = req.body ?? {};
+      const { imageBase64, mimeType, reportingMonth, reportingYear } = req.body ?? {};
       if (typeof imageBase64 !== 'string' || imageBase64.length < 32) {
         return res.status(400).json({ error: 'Valid base64 image payload is required.' });
       }
@@ -227,7 +251,6 @@ async function startServer() {
       const safeYear = typeof reportingYear === 'number' ? reportingYear : new Date().getFullYear();
 
       const ai = getGeminiClient();
-      const targetModel = resolveModel(model);
 
       const prompt = [
         `You are an expert Philippine Barangay Records OCR extractor for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).`,
@@ -262,9 +285,6 @@ async function startServer() {
           mime_type: 'application/json',
           schema: OCR_JSON_SCHEMA,
         },
-        generation_config: {
-          thinking_level: targetModel === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-        },
         store: false,
       });
 
@@ -275,13 +295,14 @@ async function startServer() {
       const parsed = JSON.parse(rawText);
       return res.json({ data: parsed, modelUsed: targetModel });
     } catch (err) {
-      const { status, message } = formatGeminiError(err);
+      const { status, message } = formatGeminiError(err, targetModel);
       return res.status(status).json({ error: message });
     }
   });
 
-  // 2. Document & File Analysis endpoint (.pdf, .docx, .xlsx, .pptx) using gemini-helium
+  // 2. Document & File Analysis endpoint (.pdf, .docx, .xlsx, .pptx)
   app.post('/api/documents/analyze', async (req, res) => {
+    const targetModel = resolveModel();
     try {
       const { fileBase64, mimeType, fileName, question, taskMode } = req.body ?? {};
       if (typeof fileBase64 !== 'string' || fileBase64.length < 32) {
@@ -320,7 +341,7 @@ async function startServer() {
       let interaction;
       try {
         interaction = await ai.interactions.create({
-          model: 'gemini-helium',
+          model: targetModel,
           input: [
             {
               type: 'document',
@@ -347,7 +368,7 @@ async function startServer() {
             throw docErr;
           }
           interaction = await ai.interactions.create({
-            model: 'gemini-helium',
+            model: targetModel,
             input: `${instructions}\n\n--- EXTRACTED DOCUMENT CONTENT ---\n${extractedText}`,
             response_format: {
               type: 'text',
@@ -366,22 +387,22 @@ async function startServer() {
         return res.status(502).json({ error: 'Gemini returned an empty analysis response.' });
       }
       const parsed = JSON.parse(rawText);
-      return res.json({ data: parsed, modelUsed: 'gemini-helium' });
+      return res.json({ data: parsed, modelUsed: targetModel });
     } catch (err) {
-      const { status, message } = formatGeminiError(err);
+      const { status, message } = formatGeminiError(err, targetModel);
       return res.status(status).json({ error: message });
     }
   });
 
   // 3. Gemini Compliance Intelligence endpoint (audit logbook, draft DILG transmittal, Q&A)
   app.post('/api/ai/assist', async (req, res) => {
+    const targetModel = resolveModel();
     try {
-      const { prompt, mode, contextSummary, model } = req.body ?? {};
+      const { prompt, mode, contextSummary } = req.body ?? {};
       if (typeof prompt !== 'string' || !prompt.trim()) {
         return res.status(400).json({ error: 'Prompt is required.' });
       }
       const ai = getGeminiClient();
-      const targetModel = resolveModel(model);
 
       const systemInstruction = [
         `You are the RA 11261 (First Time Jobseekers Assistance Act) compliance specialist for Barangay Batong Malake, Los Baños, Laguna.`,
@@ -398,9 +419,6 @@ async function startServer() {
         model: targetModel,
         system_instruction: systemInstruction,
         input: fullInput,
-        generation_config: {
-          thinking_level: targetModel === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-        },
         store: false,
       });
 
@@ -409,7 +427,7 @@ async function startServer() {
         modelUsed: targetModel,
       });
     } catch (err) {
-      const { status, message } = formatGeminiError(err);
+      const { status, message } = formatGeminiError(err, targetModel);
       return res.status(status).json({ error: message });
     }
   });

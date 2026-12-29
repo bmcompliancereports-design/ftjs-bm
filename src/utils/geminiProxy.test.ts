@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import {
+  DEFAULT_GEMINI_MODEL,
   base64ToUint8Array,
   extractOfficeXmlText,
   formatGeminiError,
@@ -10,12 +11,49 @@ import {
   validateDocumentPayload,
   validateOcrPayload,
 } from '../../functions/_shared/geminiProxy';
+import { onRequestGet as healthGet } from '../../functions/api/health';
 
-test('resolveModel honors safe env override and rejects invalid strings', () => {
-  assert.equal(resolveModel(undefined, undefined), 'gemini-helium');
-  assert.equal(resolveModel('gemini-3.5-flash-lite', undefined), 'gemini-3.5-flash-lite');
-  assert.equal(resolveModel('gemini-helium', 'gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
-  assert.equal(resolveModel(undefined, 'bad/model/../inject'), 'gemini-helium');
+test('resolveModel reads env.GEMINI_MODEL with fallback to gemini-2.5-flash-lite and rejects unsafe strings', () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash-lite');
+  assert.equal(resolveModel(undefined), 'gemini-2.5-flash-lite');
+  assert.equal(resolveModel('   '), 'gemini-2.5-flash-lite');
+  assert.equal(resolveModel('gemini-2.5-flash'), 'gemini-2.5-flash');
+  assert.equal(resolveModel('bad/model/../inject'), 'gemini-2.5-flash-lite');
+});
+
+test('health endpoint returns ok, resolved model, and keyPresent boolean', async () => {
+  const resWithEnv = await healthGet({
+    request: new Request('https://example.com/api/health'),
+    env: { GEMINI_MODEL: 'gemini-2.5-flash', GEMINI_API_KEY: 'secret-test-key' },
+    params: {},
+  });
+  assert.equal(resWithEnv.status, 200);
+  const bodyWithEnv = (await resWithEnv.json()) as {
+    ok: boolean;
+    model: string;
+    configuredModel: string | null;
+    keyPresent: boolean;
+  };
+  assert.equal(bodyWithEnv.ok, true);
+  assert.equal(bodyWithEnv.model, 'gemini-2.5-flash');
+  assert.equal(bodyWithEnv.configuredModel, 'gemini-2.5-flash');
+  assert.equal(bodyWithEnv.keyPresent, true);
+
+  const resDefault = await healthGet({
+    request: new Request('https://example.com/api/health'),
+    env: {},
+    params: {},
+  });
+  const bodyDefault = (await resDefault.json()) as {
+    ok: boolean;
+    model: string;
+    configuredModel: string | null;
+    keyPresent: boolean;
+  };
+  assert.equal(bodyDefault.ok, true);
+  assert.equal(bodyDefault.model, 'gemini-2.5-flash-lite');
+  assert.equal(bodyDefault.configuredModel, null);
+  assert.equal(bodyDefault.keyPresent, false);
 });
 
 test('validateOcrPayload enforces MIME allowlist, base64 presence, and size cap', () => {
@@ -84,10 +122,20 @@ test('base64ToUint8Array and extractOfficeXmlText work without Node Buffer', asy
   assert.match(text, /VEREÑA, JOHN MICHAEL/);
 });
 
-test('formatGeminiError returns safe, friendly status codes for missing key and rate limits', () => {
+test('formatGeminiError returns clear 404 model-not-found, 503 missing key, and 429 rate limit messages', () => {
   const missing = formatGeminiError(new Error('GEMINI_API_KEY is not configured on the server.'));
   assert.equal(missing.status, 503);
   assert.match(missing.message, /Cloudflare Pages/);
+
+  const notFound = formatGeminiError(
+    new Error('404 NOT_FOUND: models/gemini-unknown-x is not found for API version v1beta'),
+    'gemini-unknown-x'
+  );
+  assert.equal(notFound.status, 404);
+  assert.equal(
+    notFound.message,
+    "Model 'gemini-unknown-x' is not available — check GEMINI_MODEL in Cloudflare Pages environment variables."
+  );
 
   const quota = formatGeminiError(new Error('429 RESOURCE_EXHAUSTED'));
   assert.equal(quota.status, 429);

@@ -554,7 +554,6 @@ export default function App() {
                   year={year}
                   monthIndex={monthIndex}
                   duplicatesMap={duplicatesMap}
-                  geminiModel={settings.geminiModel}
                   onUpdateRecord={handleUpdateRecord}
                   onDeleteRecord={handleDeleteRecord}
                   onGoToUpload={() => setActiveTab('ocr')}
@@ -566,7 +565,6 @@ export default function App() {
                 <OcrAndDocsView
                   year={year}
                   monthIndex={monthIndex}
-                  geminiModel={settings.geminiModel}
                   monthRecords={monthRecords}
                   consolidatedSummary={consolidatedSummary}
                   onRecordsExtracted={handleRecordsExtracted}

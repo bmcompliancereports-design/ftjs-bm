@@ -10,6 +10,7 @@ import {
 } from '../../_shared/geminiProxy';
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const targetModel = resolveModel(context.env.GEMINI_MODEL);
   try {
     const body = await readJsonBody(context.request);
     const validation = validateOcrPayload(body);
@@ -17,9 +18,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       return jsonResponse({ error: validation.error }, validation.status);
     }
 
-    const { imageBase64, mimeType, reportingMonth, reportingYear, model } = validation.data;
+    const { imageBase64, mimeType, reportingMonth, reportingYear } = validation.data;
     const ai = getGeminiClient(context.env.GEMINI_API_KEY);
-    const targetModel = resolveModel(model, context.env.GEMINI_MODEL);
 
     const prompt = [
       `You are an expert Philippine Barangay Records OCR extractor for Barangay Batong Malake, Los Baños, Laguna (RA 11261 First Time Jobseekers Act).`,
@@ -54,9 +54,6 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         mime_type: 'application/json',
         schema: OCR_JSON_SCHEMA,
       },
-      generation_config: {
-        thinking_level: targetModel === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-      },
       store: false,
     });
 
@@ -67,7 +64,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const parsed = JSON.parse(rawText);
     return jsonResponse({ data: parsed, modelUsed: targetModel });
   } catch (err) {
-    const { status, message } = formatGeminiError(err);
+    const { status, message } = formatGeminiError(err, targetModel);
     return jsonResponse({ error: message }, status);
   }
 }

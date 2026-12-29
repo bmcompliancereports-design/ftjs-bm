@@ -9,6 +9,7 @@ import {
 } from '../../_shared/geminiProxy';
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const targetModel = resolveModel(context.env.GEMINI_MODEL);
   try {
     const body = await readJsonBody(context.request);
     const validation = validateAssistPayload(body);
@@ -16,9 +17,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       return jsonResponse({ error: validation.error }, validation.status);
     }
 
-    const { prompt, mode, contextSummary, model } = validation.data;
+    const { prompt, mode, contextSummary } = validation.data;
     const ai = getGeminiClient(context.env.GEMINI_API_KEY);
-    const targetModel = resolveModel(model, context.env.GEMINI_MODEL);
 
     const systemInstruction = [
       `You are the RA 11261 (First Time Jobseekers Assistance Act) compliance specialist for Barangay Batong Malake, Los Baños, Laguna.`,
@@ -35,9 +35,6 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       model: targetModel,
       system_instruction: systemInstruction,
       input: fullInput,
-      generation_config: {
-        thinking_level: targetModel === 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-      },
       store: false,
     });
 
@@ -46,7 +43,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       modelUsed: targetModel,
     });
   } catch (err) {
-    const { status, message } = formatGeminiError(err);
+    const { status, message } = formatGeminiError(err, targetModel);
     return jsonResponse({ error: message }, status);
   }
 }
