@@ -39,9 +39,21 @@ export const DEFAULT_SETTINGS: BarangaySettings = {
   notedByName: 'Hon. Ian N. Kalaw',
   notedByTitle: 'Barangay Chairman',
   sealDataUrl: '/assets/official-seal.png',
-  signatureDataUrl: '/assets/chairman-signature.png',
+  // Never bundle a real signature: everything in /public is downloadable by anyone.
+  signatureDataUrl: '',
   showSignature: true,
 };
+
+/** Address of the signature that older versions shipped with the app. The file no longer exists. */
+const REMOVED_SIGNATURE_PATH = '/assets/chairman-signature.png';
+
+/** Fill in defaults and drop the address of the removed bundled signature from older saves and backups. */
+export function withSettingsDefaults(saved: Partial<BarangaySettings>): BarangaySettings {
+  const merged = { ...DEFAULT_SETTINGS, ...saved };
+  return merged.signatureDataUrl === REMOVED_SIGNATURE_PATH
+    ? { ...merged, signatureDataUrl: '' }
+    : merged;
+}
 
 /**
  * Uppercase text while strictly preserving Filipino/Spanish Ñ/ñ (ñ -> Ñ).

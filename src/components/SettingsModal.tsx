@@ -169,7 +169,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }
                   className="inline-flex items-center gap-1 font-ui text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7A4258] hover:text-[#6B1235]"
                 >
-                  <RotateCcw className="h-3 w-3" /> Default
+                  <RotateCcw className="h-3 w-3" /> Remove
                 </button>
               </div>
               <div className="mt-3 flex items-center gap-4">
@@ -188,7 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="space-y-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#F0B8CD] bg-[#F9D3E2] px-3 py-1.5 font-ui text-[13px] font-semibold text-[#7A173D] transition-colors hover:bg-[#F4BBD1]">
                     <Upload className="h-3.5 w-3.5" />
-                    Replace PNG
+                    {draft.signatureDataUrl ? 'Replace PNG' : 'Upload PNG'}
                     <input
                       type="file"
                       accept="image/png"

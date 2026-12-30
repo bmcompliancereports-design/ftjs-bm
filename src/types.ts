@@ -83,7 +83,7 @@ export interface BarangaySettings {
   notedByName: string;
   notedByTitle: string;
   sealDataUrl: string; // Default '/assets/official-seal.png' or uploaded custom data URL
-  signatureDataUrl: string; // Default '/assets/chairman-signature.png' or uploaded custom data URL
+  signatureDataUrl: string; // Uploaded data URL, or '' when none is set
   showSignature: boolean;
 }
 

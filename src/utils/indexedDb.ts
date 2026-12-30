@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { BackupPayload, BarangaySettings, FTJSRecord, StoredPhoto } from '../types';
-import { DEFAULT_SETTINGS } from './ftjsLogic';
+import { DEFAULT_SETTINGS, withSettingsDefaults } from './ftjsLogic';
 
 interface FTJSDatabaseSchema extends DBSchema {
   records: {
@@ -97,7 +97,7 @@ export async function getSettings(): Promise<BarangaySettings> {
     await db.put('settings', DEFAULT_SETTINGS);
     return DEFAULT_SETTINGS;
   }
-  return { ...DEFAULT_SETTINGS, ...saved };
+  return withSettingsDefaults(saved);
 }
 
 export async function saveSettings(settings: BarangaySettings): Promise<void> {
@@ -150,7 +150,7 @@ export async function importFullBackup(payload: BackupPayload, mode: 'merge' | '
     }
   }
   if (payload.settings) {
-    await tx.objectStore('settings').put({ ...DEFAULT_SETTINGS, ...payload.settings, id: 'default' });
+    await tx.objectStore('settings').put({ ...withSettingsDefaults(payload.settings), id: 'default' });
   }
   await tx.done;
   return { recordsImported: payload.records.length, photosImported };

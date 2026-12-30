@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_SETTINGS,
   calculateAgeForReportingMonth,
   computeConsolidatedSummary,
   detectDuplicates,
@@ -11,6 +12,7 @@ import {
   normalizeEducationalLevel,
   normalizeSex,
   toUpperPreserveEnie,
+  withSettingsDefaults,
 } from './ftjsLogic';
 import { buildDec2026SampleRecords } from './sampleData';
 
@@ -98,4 +100,14 @@ test('unknown sex and educational level stay blank, are not counted, and need re
   assert.equal(grandTotal.total, 2);
   assert.equal(grandTotal.male + grandTotal.female, 1);
   assert.equal(grandTotal.elemHs + grandTotal.college, 1);
+});
+
+test('the app ships without a signature and drops the old bundled address', () => {
+  assert.equal(DEFAULT_SETTINGS.signatureDataUrl, '');
+  assert.equal(
+    withSettingsDefaults({ signatureDataUrl: '/assets/chairman-signature.png' }).signatureDataUrl,
+    ''
+  );
+  const own = 'data:image/png;base64,AAAA';
+  assert.equal(withSettingsDefaults({ signatureDataUrl: own }).signatureDataUrl, own);
 });
